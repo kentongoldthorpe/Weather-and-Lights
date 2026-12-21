@@ -19,7 +19,18 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "black>=26.12.0",
-    "isort>=9.0.2",
+    "mypy>=2.5.0",
+    "pip-audit>=2.10.1",
+    "pre-commit>=4.7.0",
     "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]

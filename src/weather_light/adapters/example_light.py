@@ -17,8 +17,6 @@ class ExampleLightSource:
 
 
 if __name__ == "__main__":
-    example = ExampleLightSource(
-        "light.json"
-    )
+    example = ExampleLightSource("light.json")
     for day in example.get_light(43.6, -116.2, dt.date(2026, 12, 20), 2):
         print(day.date, day.sunrise)

@@ -6,7 +6,7 @@ from weather_light.core.models import LightDay
 
 class LightSource(Protocol):
     def get_light(
-        self, lat: float, lon: float, start: dt.date, days: int
+        self, lat: float, lon: float, time_zone: str, start: dt.date, days: int
     ) -> list[LightDay]:
         """Light data for `days` consecutive dates beginning at `start`."""
         ...

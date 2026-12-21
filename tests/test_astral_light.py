@@ -87,3 +87,46 @@ def test_api_returns_calculated_rows():
     rows = response.json()
     assert [row["date"] for row in rows] == ["2026-12-20", "2026-12-21"]
     assert rows[0]["source"] == "calculated"
+
+
+@pytest.mark.parametrize(
+    ("field", "day", "expected"),
+    [
+        (
+            "moonrise",
+            dt.date(2026, 1, 3),
+            dt.datetime(2026, 1, 4, 0, 41, tzinfo=dt.UTC),
+        ),
+        (
+            "moonset",
+            dt.date(2026, 1, 18),
+            dt.datetime(2026, 1, 19, 0, 31, tzinfo=dt.UTC),
+        ),
+    ],
+)
+def test_moon_events_near_utc_midnight_are_found(field, day, expected):
+    # Expected times come from PyEphem, not from astral.
+    row = AstralLightSource().get_light(LAT, LON, TIME_ZONE, day, 1)[0]
+    actual = getattr(row, field)
+    assert actual is not None
+    assert abs(actual - expected) <= dt.timedelta(minutes=2)
+
+
+@pytest.mark.parametrize("field", ["moonrise", "moonset"])
+def test_moon_events_are_missing_about_once_a_month(field):
+    rows = AstralLightSource().get_light(
+        LAT, LON, TIME_ZONE, dt.date(2026, 1, 1), days=365
+    )
+    assert 12 <= sum(getattr(row, field) is None for row in rows) <= 13
+
+
+def test_moon_events_survive_astral_rounding_to_midnight():
+    # At Fort Bliss the moon rises at 23:59:28 UTC, which crashes astral 3.2.
+    row = AstralLightSource().get_light(
+        31.8, -106.4, "America/Denver", dt.date(2025, 3, 12), 1
+    )[0]
+    expected_rise = dt.datetime(2025, 3, 12, 23, 59, tzinfo=dt.UTC)
+    expected_set = dt.datetime(2025, 3, 12, 12, 36, tzinfo=dt.UTC)
+    assert row.moonrise is not None and row.moonset is not None
+    assert abs(row.moonrise - expected_rise) <= dt.timedelta(minutes=2)
+    assert abs(row.moonset - expected_set) <= dt.timedelta(minutes=2)

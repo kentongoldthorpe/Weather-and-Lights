@@ -1,13 +1,41 @@
 import datetime as dt
+import json
+from pathlib import Path
 
+import pytest
+from fastapi.testclient import TestClient
+
+from weather_light.adapters.api import app
 from weather_light.adapters.astral_light import AstralLightSource
 
-BOISE = {"lat": 43.6135, "lon": -116.2035, "time_zone": "America/Boise"}
+LAT = 43.6135
+LON = -116.2035
+TIME_ZONE = "America/Boise"
+USNO = Path(__file__).parent.parent / "examples" / "usno_oneday.json"
 
 
 def boise_days(days: int):
     source = AstralLightSource()
-    return source.get_light(start=dt.date(2 - 26, 12, 20), days=days, **BOISE)
+    return source.get_light(LAT, LON, TIME_ZONE, dt.date(2026, 12, 20), days)
+
+
+def usno_reference():
+    """Naval Observatory values for Boise on 2026-12-20, converted to UTC."""
+    data = json.loads(USNO.read_text())["properties"]["data"]
+    zone = dt.timezone(dt.timedelta(hours=data["tz"]))
+    day = dt.date(data["year"], data["month"], data["day"])
+
+    def at(events, phen):
+        text = next(e["time"] for e in events if e["phen"] == phen)
+        return dt.datetime.combine(day, dt.time.fromisoformat(text), zone)
+
+    return {
+        "sunrise": at(data["sundata"], "Rise"),
+        "sunset": at(data["sundata"], "Set"),
+        "moonrise": at(data["moondata"], "Rise"),
+        "moonset": at(data["moondata"], "Set"),
+        "moon_illum_pct": int(data["fracillum"].rstrip("%")),
+    }
 
 
 def test_returns_one_row_per_day_in_order():
@@ -19,11 +47,43 @@ def test_returns_one_row_per_day_in_order():
     ]
 
 
-def test_sun_events_are_int_order():
+def test_sun_events_are_in_order():
     row = boise_days(1)[0]
-    assert row.bmnt < row.sunrise < row.sunset < row.ennt
+    assert row.bmnt < row.sunrise < row.sunset < row.eent
 
 
-def test_winter_day_is_short_than_twelve_hours():
+def test_winter_day_is_shorter_than_twelve_hours():
     row = boise_days(1)[0]
-    assert row.bmnt < row.sunrise < row.sunset < row.ennt
+    assert row.sunset - row.sunrise < dt.timedelta(hours=12)
+
+
+def test_times_are_utc():
+    row = boise_days(1)[0]
+    assert row.sunrise.utcoffset() == dt.timedelta(0)
+
+
+@pytest.mark.parametrize("field", ["sunrise", "sunset", "moonrise", "moonset"])
+def test_times_match_naval_observatory(field):
+    row = boise_days(1)[0]
+    difference = abs(getattr(row, field) - usno_reference()[field])
+    assert difference <= dt.timedelta(minutes=2)
+
+
+def test_illumination_is_close_to_naval_observatory():
+    row = boise_days(1)[0]
+    assert abs(row.moon_illum_pct - usno_reference()["moon_illum_pct"]) <= 5
+
+
+def test_api_returns_calculated_rows():
+    params = {
+        "lat": LAT,
+        "lon": LON,
+        "time_zone": TIME_ZONE,
+        "start": "2026-12-20",
+        "days": 2,
+    }
+    response = TestClient(app).get("/light", params=params)
+    assert response.status_code == 200
+    rows = response.json()
+    assert [row["date"] for row in rows] == ["2026-12-20", "2026-12-21"]
+    assert rows[0]["source"] == "calculated"

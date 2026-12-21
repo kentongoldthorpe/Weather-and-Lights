@@ -10,10 +10,7 @@ class ExampleLightSource:
         self.path = Path(path)
 
     def get_light(
-        self, lat: float, lon: float, start: dt.date, days: int
+        self, lat: float, lon: float, time_zone: str, start: dt.date, days: int
     ) -> list[LightDay]:
         rows = json.loads(self.path.read_text())
         return [LightDay.model_validate(row) for row in rows]
-
-
-if __name__ == "__main__":

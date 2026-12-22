@@ -80,6 +80,11 @@ forecast.
   shown so that it does not look like twelve bad ones.
 - **Every block has a letter** as well as a color, because green, amber and red look
   alike on a black and white copy and to some color-blind readers.
+- **The colors also differ in lightness**: green is lightest, amber is in the middle and
+  red is darkest, so worse is darker on a gray printer. This also keeps them apart for
+  color-blind readers. The usual mid-green and red look nearly the same to people with
+  the most common kind of color blindness. The light chart's colors differ in the same
+  way.
 - **ND is striped gray**, not another color, which could be taken for another level.
 - **Known bad beats unknown.** If wind is red and ceiling is missing, the block is red.
 - **Unknown beats good.** If wind is green and ceiling is missing, the block is ND. If it
@@ -110,11 +115,36 @@ loses, and so work out its temperature:
 - **Heat to or from the air**, from air temperature and wind (McAdams).
 - **For soil only**, heat moving to and from the ground below, and drying of damp soil.
 
-We do this for four pairs: 6 mm and 20 mm steel, each against dry and damp soil. The
-window runs from the earliest to the latest crossover of the four, rounded outwards to
-the half hour. **It is not how long a crossover lasts**; each target has its own moment
-in it. "Or none" means at least one pair never crosses. ND means the forecast does not
-cover that time, and an asterisk means it covers only part of it.
+We do this for two kinds of target, each against dry and damp soil:
+
+- **Thin:** 2 to 6 mm steel, such as vehicle bodies and light plate.
+- **Thick:** 12 to 25 mm steel, such as heavier plate. Armor thicker than that would
+  cross later still, and is not covered.
+
+Each window runs from the earliest to the latest crossover in its group, rounded
+outwards to the half hour. **It is not how long a crossover lasts**; each target has its
+own moment in it. The morning window is first, then the evening one. "Or none" means at
+least one pair does not cross then. ND means the forecast does not cover that time, and
+an asterisk means it covers only part of it.
+
+**Why thin and thick.** Of the things we varied, thickness changes the time most. Thin
+steel follows the sun closely, while thick steel takes hours to warm and to cool. For
+Boise on 23 December 2026, from the forecast a day before:
+
+| Steel | Morning, dry soil | Morning, damp soil | Evening, dry soil | Evening, damp soil |
+|---|---|---|---|---|
+| 2 mm | 0856 | 0904 | 1630 | 1634 |
+| 6 mm | 0922 | 0924 | 1708 | 1702 |
+| 12 mm | 1012 | 0954 | 1834 | 1802 |
+| 25 mm | 1220 | 1106 | 2214 | 2046 |
+
+**Why a window can be wide.** It covers different things, not one uncertain time. Cloud
+widens it, because with weak sun by day and little heat lost at night the target and
+soil stay close in temperature, so a small difference moves the crossover a long way.
+
+**Only the main crossover is shown**, when the target becomes warmer for the day and when
+that ends. On a cloudy night the two can be nearly the same temperature for hours. An
+infrared sensor would have little contrast then too, and the row does not show it.
 
 **What it leaves out.** Heat from engines, tracks, people or crews; vegetation, snow
 cover, pavement and water; rain and wet surfaces (days with likely rain or snow say "wet,

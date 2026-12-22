@@ -7,7 +7,13 @@ from astral.sun import elevation, noon
 
 from weather_light.adapters.chart_data import Place
 from weather_light.core.models import WeatherHour
-from weather_light.core.thermal import Conditions, CrossoverDay, crossover_days
+from weather_light.core.thermal import (
+    THICK,
+    THIN,
+    Conditions,
+    CrossoverDay,
+    crossover_days,
+)
 
 HOUR = dt.timedelta(hours=1)
 UNKNOWN = CrossoverDay(None, None, morning_known=False, evening_known=False)
@@ -15,14 +21,18 @@ UNKNOWN = CrossoverDay(None, None, morning_known=False, evening_known=False)
 
 def estimate_crossover(
     place: Place, dates: list[dt.date], hours: list[list[WeatherHour]]
-) -> list[CrossoverDay]:
-    """One for each date, from forecasts for those dates and the one after."""
+) -> list[tuple[CrossoverDay, CrossoverDay]]:
+    """For thin and thick steel on each date.
+
+    The forecasts are for those dates and the one after.
+    """
     observer = Observer(place.lat, place.lon)
     forecast = _unbroken(observer, [hour for day in hours for hour in day])
     if len(forecast) <= 24:  # the estimate needs a whole day to begin from
-        return [UNKNOWN] * len(dates)
+        return [(UNKNOWN, UNKNOWN)] * len(dates)
     noons = [noon(observer, date, place.zone) for date in dates]
-    return crossover_days(forecast, noons)
+    thin, thick = (crossover_days(forecast, noons, steel) for steel in (THIN, THICK))
+    return list(zip(thin, thick, strict=True))
 
 
 def _unbroken(observer: Observer, hours: list[WeatherHour]) -> list[Conditions]:

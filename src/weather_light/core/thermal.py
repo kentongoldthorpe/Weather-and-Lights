@@ -49,8 +49,10 @@ class Ground:
     emits: float = 0.95
 
 
-# The estimate is the spread of crossover times over every pair of these.
-TARGETS = (Steel("6 mm steel", 0.006), Steel("20 mm steel", 0.020))
+# An estimate is the spread of crossover times over each pair of target and background.
+# Thickness is what changes the time most, so thin and thick steel are kept apart.
+THIN = (Steel("2 mm steel", 0.002), Steel("6 mm steel", 0.006))
+THICK = (Steel("12 mm steel", 0.012), Steel("25 mm steel", 0.025))
 BACKGROUNDS = (
     Ground("dry soil", 0.4, 1.4e6, absorbs=0.70, wetness=0.0),
     Ground("damp soil", 1.4, 2.4e6, absorbs=0.80, wetness=0.2),
@@ -90,32 +92,26 @@ EVENING = (dt.timedelta(hours=0), dt.timedelta(hours=13))
 
 
 def crossover_days(
-    hours: Sequence[Conditions], noons: Sequence[dt.datetime]
+    hours: Sequence[Conditions],
+    noons: Sequence[dt.datetime],
+    targets: Sequence[Steel],
 ) -> list[CrossoverDay]:
     """Windows for each day, given when the sun is highest on it.
 
     The hours must follow each other without gaps, and cover at least a day.
     """
-    pairs = crossings(hours)
+    pairs = crossings(hours, targets)
     first, last = hours[0].time, hours[-1].time
 
-    def search(
-        noon: dt.datetime, limits: tuple[dt.timedelta, dt.timedelta], warming: bool
+    def window(
+        times: list[dt.datetime | None], start: dt.datetime, end: dt.datetime
     ) -> tuple[Window | None, bool]:
-        start, end = noon + limits[0], noon + limits[1]
-        found = [
-            [
-                crossing.time
-                for crossing in pair
-                if start <= crossing.time < end and crossing.target_warming == warming
-            ]
-            for pair in pairs
-        ]
-        times = [time for pair in found for time in pair]
+        found = [time for time in times if time and start <= time < end]
         partial = first > start or last < end
-        if not times:
+        if not found:
             return None, not partial
-        return Window(min(times), max(times), all(found), partial), True
+        always = len(found) == len(times)
+        return Window(min(found), max(found), always, partial), True
 
     days = []
     for noon in noons:
@@ -123,19 +119,52 @@ def crossover_days(
         if nearest.sun_elevation <= 0:  # polar night, with too little to go on
             days.append(CrossoverDay(None, None, False, False))
             continue
-        morning, morning_known = search(noon, MORNING, True)
-        evening, evening_known = search(noon, EVENING, False)
+        spells = [warm_spell(pair, noon, first, last) for pair in pairs]
+        starts, ends = [a for a, _ in spells], [b for _, b in spells]
+        morning, morning_known = window(starts, noon + MORNING[0], noon + MORNING[1])
+        evening, evening_known = window(ends, noon + EVENING[0], noon + EVENING[1])
         days.append(CrossoverDay(morning, evening, morning_known, evening_known))
     return days
 
 
-def crossings(hours: Sequence[Conditions]) -> list[list[Crossing]]:
+def warm_spell(
+    pair: Sequence[Crossing], noon: dt.datetime, first: dt.datetime, last: dt.datetime
+) -> tuple[dt.datetime | None, dt.datetime | None]:
+    """The day's longest time with the target warmer: when it starts and ends.
+
+    On a cloudy night the two can be almost the same temperature for hours and cross
+    many times, which would hide the main change from cooler to warmer and back. An end
+    is None if it is outside the forecast.
+    """
+    spells: list[tuple[dt.datetime | None, dt.datetime | None]] = []
+    start = None
+    for crossing in pair:
+        if crossing.target_warming:
+            start = crossing.time
+        else:
+            spells.append((start, crossing.time))
+    if pair and pair[-1].target_warming:
+        spells.append((start, None))
+
+    def length(spell: tuple[dt.datetime | None, dt.datetime | None]) -> dt.timedelta:
+        begins = max(spell[0] or first, noon + MORNING[0])
+        return min(spell[1] or last, noon + EVENING[1]) - begins
+
+    longest = max(spells, key=length, default=(None, None))
+    if longest != (None, None) and length(longest) <= dt.timedelta(0):
+        return None, None
+    return longest
+
+
+def crossings(
+    hours: Sequence[Conditions], targets: Sequence[Steel]
+) -> list[list[Crossing]]:
     """Crossover times for each pair of target and background."""
     weather = _steps(hours)
-    targets = [_steel(steel, weather) for steel in TARGETS]
+    steels = [_steel(steel, weather) for steel in targets]
     grounds = [_ground(ground, weather) for ground in BACKGROUNDS]
     return [
-        _compare(weather, target, ground) for target in targets for ground in grounds
+        _compare(weather, target, ground) for target in steels for ground in grounds
     ]
 
 
@@ -219,7 +248,10 @@ def _steel(steel: Steel, weather: list[_Step]) -> list[float]:
     for step in warm_up + weather:
         found.append(temperature)
         gain = _gain(step, temperature, steel.absorbs, steel.emits)
-        temperature += gain * STEP.total_seconds() / capacity
+        # The gain falls as it warms. Without this, thin steel is unsteady in wind.
+        falls = step.transfer + 4 * steel.emits * STEFAN_BOLTZMANN * temperature**3
+        seconds = STEP.total_seconds()
+        temperature += gain * seconds / (capacity + falls * seconds)
     return found[len(warm_up) :]
 
 

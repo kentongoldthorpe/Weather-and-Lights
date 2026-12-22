@@ -302,7 +302,7 @@ def weather_chart(
     hours: list[list[WeatherHour]],
     light: list[LightDay],
     thresholds: Thresholds,
-    crossover: list[CrossoverDay],
+    crossover: list[tuple[CrossoverDay, CrossoverDay]],
 ) -> WeatherChart:
     zone, issued = place.zone, days[0].issued
     halves = [half for day in days for half in (day.morning, day.evening)]
@@ -348,18 +348,17 @@ def weather_chart(
     notes = [
         "Each block is rated by its worst hour. The hours shown are when it is at that "
         "rating, and are left out more than 48 hours after the forecast was issued. "
-        "Severe weather that is only a slight chance is rated amber.",
+        "Severe weather that is only a slight chance is rated amber. "
+        '"10–12 only" means earlier hours have passed.',
         "C clouds, H humidity, P precipitation, T temperature, TS thunderstorms, "
-        'V visibility, W wind. "No C/V data" means those were missing, so the '
-        "rating could be worse. The picture shows the worst weather that has at least "
-        "a 25 percent chance, or else the sky. An asterisk marks a value for only part "
-        "of the period. "
-        '"10–12 only" means only those hours are rated, as earlier ones have passed.',
-        "Crossover is an estimate of when unheated steel and bare soil are the same "
-        "temperature. It is calculated from the forecast sun, cloud, air temperature, "
-        "humidity and wind, for 6 and 20 mm steel on dry and damp soil. The times are "
-        "the spread of those four results. It does not apply to running vehicles, "
-        "vegetation, snow cover or wet surfaces.",
+        'V visibility, W wind. "No C/V data" means the rating could be worse. The '
+        "picture is the worst weather with at least a 25 percent chance, or else the "
+        "sky. An asterisk marks a value for only part of the period.",
+        "Crossover is an estimate of when unheated steel and bare soil match, from "
+        "forecast sun, cloud, air temperature, humidity and wind: morning, then "
+        "evening. Thin is 2 to 6 mm "
+        "steel and thick is 12 to 25 mm, on dry to damp soil. Not for running "
+        "vehicles, vegetation, snow or wet ground.",
         f"Not assessed: {omitted}." if omitted else "",
         f"Thresholds: {thresholds.source}. Sources: {_sources([*days, *light])}.",
     ]
@@ -436,7 +435,7 @@ def _weather_text(half: WeatherPeriod, hours: list[WeatherHour]) -> str:
             likeliest[key] = item
     if likeliest:
         text = "; ".join(i.text.removeprefix("definite ") for i in likeliest.values())
-        return _known(half, "weather", text.replace("thunderstorms", "T-storms"))
+        return _known(half, "weather", text.replace("thunderstorms", "T\u2011storms"))
     sky = half.sky_cover_pct
     if sky is None:
         return "ND"
@@ -538,7 +537,11 @@ def _precipitation(half: WeatherPeriod) -> list[str]:
 ROUND_TO = 30  # minutes, as the estimate is no better than that
 
 
-def _crossover(day: CrossoverDay, hours: list[WeatherHour], zone: ZoneInfo) -> Cell:
+def _crossover(
+    estimates: tuple[CrossoverDay, CrossoverDay],
+    hours: list[WeatherHour],
+    zone: ZoneInfo,
+) -> Cell:
     wet = any(
         PICTURES.get(item.kind) in ("thunder", "ice", "snow", "rain")
         and item.coverage not in UNLIKELY
@@ -546,10 +549,11 @@ def _crossover(day: CrossoverDay, hours: list[WeatherHour], zone: ZoneInfo) -> C
         for item in hour.weather or []
     )
     lines = [
-        f"AM {_window(day.morning, day.morning_known, zone)}",
-        f"PM {_window(day.evening, day.evening_known, zone)}",
+        f"{name} {_window(day.morning, day.morning_known, zone)}, "
+        f"{_window(day.evening, day.evening_known, zone)}"
+        for name, day in zip(("Thin", "Thick"), estimates, strict=True)
     ]
-    estimated = day.morning or day.evening
+    estimated = any(day.morning or day.evening for day in estimates)
     return Cell(
         lines, span=2, small=("wet, so unreliable",) if wet and estimated else ()
     )
@@ -557,7 +561,7 @@ def _crossover(day: CrossoverDay, hours: list[WeatherHour], zone: ZoneInfo) -> C
 
 def _window(window: Window | None, known: bool, zone: ZoneInfo) -> str:
     if window is None:
-        return "none likely" if known else "ND"
+        return "none" if known else "ND"
     # Outwards, so that rounding never hides part of it.
     size = ROUND_TO * 60
     start = dt.datetime.fromtimestamp(window.start.timestamp() // size * size, dt.UTC)

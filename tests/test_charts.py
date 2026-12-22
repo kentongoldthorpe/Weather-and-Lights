@@ -15,7 +15,7 @@ from weather_light.adapters import chart_data
 from weather_light.adapters.api import app, light_source, weather_source
 from weather_light.adapters.astral_light import AstralLightSource
 from weather_light.adapters.nws_weather import NwsWeatherSource
-from weather_light.adapters.slides import PICTURES
+from weather_light.adapters.slides import LEVEL_FILLS, LIGHT_FILLS, PICTURES
 from weather_light.core.models import WeatherHour, WeatherItem, WeatherPeriod
 from weather_light.core.timeline import MARGIN, Light, nights
 
@@ -148,7 +148,7 @@ def test_weather_chart(client):
     assert "green" not in cells[3:]
     assert "turbulence" in page
     row = re.search(r'scope="row">Crossover \(est.\)</th>(.*?)</tr>', page, re.DOTALL)
-    assert row is not None and row[1].count("AM ") == row[1].count("PM ") == 5
+    assert row is not None and row[1].count("Thin ") == row[1].count("Thick ") == 5
     assert "Crossover is an estimate" in page
 
 
@@ -251,3 +251,21 @@ def test_old_addresses_lead_to_the_page(client):
 def test_style_and_script_are_served(client):
     for name in ("style.css", "app.js"):
         assert client.get(f"/static/{name}").status_code == 200
+
+
+def lightness(color):
+    """CIE L*, which is how light a color is when printed in gray."""
+    parts = [int(color[n : n + 2], 16) / 255 for n in (0, 2, 4)]
+    linear = [
+        p / 12.92 if p <= 0.04045 else ((p + 0.055) / 1.055) ** 2.4 for p in parts
+    ]
+    shares = (0.2126, 0.7152, 0.0722)
+    return 116 * sum(a * b for a, b in zip(shares, linear, strict=True)) ** (1 / 3) - 16
+
+
+@pytest.mark.parametrize("fills", [LEVEL_FILLS, LIGHT_FILLS])
+def test_colors_can_be_told_apart_in_gray(client, fills):
+    style = client.get("/static/style.css").text
+    assert all(f"#{color.lower()}" in style for color in fills.values())
+    levels = sorted(lightness(color) for color in fills.values())
+    assert all(b - a >= 14 for a, b in zip(levels, levels[1:], strict=False))

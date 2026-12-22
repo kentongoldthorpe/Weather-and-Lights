@@ -90,9 +90,9 @@ th.name { width: 104px; text-align: left; }
 .wind { width: 18px; height: 18px; }
 .wind path { fill: none; stroke: currentColor; stroke-width: 2; }
 small { display: block; width: fit-content; margin: auto; font-size: 11px; }
-.green { background: #0aac23; color: #0b0b0b; }
-.amber { background: #fbb315; color: #0b0b0b; }
-.red { background: #dc3c3d; color: #fff; }
+.green { background: #9be39a; color: #0b0b0b; }
+.amber { background: #e89600; color: #0b0b0b; }
+.red { background: #a81c28; color: #fff; }
 .unknown { background: repeating-linear-gradient(135deg, var(--stripe-1) 0 5px, var(--stripe-2) 5px 7px); }
 td:is(.green, .amber, .red, .unknown) div { font-size: 13px; font-weight: 700; }
 td.unknown :is(div, small) { width: fit-content; margin: auto; padding-inline: 3px; background: var(--page); }
@@ -121,8 +121,8 @@ td.unknown :is(div, small) { width: fit-content; margin: auto; padding-inline: 3
 .moon polygon { fill: var(--moon-lit); }
 .key rect { stroke: #767676; }
 .light-day { fill: #ffe45c; }
-.light-twilight { fill: #9a86b8; }
-.light-moonlight { fill: #cfe6f7; }
+.light-twilight { fill: #75609a; }
+.light-moonlight { fill: #8fbde0; }
 .light-night { fill: #141414; }
 .light-unknown { fill: url(#no-data); }
 
@@ -131,7 +131,7 @@ td.unknown :is(div, small) { width: fit-content; margin: auto; padding-inline: 3
   body { padding: 0; }
   form { display: none; }
   .wide { overflow: visible; }
-  .weather { zoom: 0.7; }  /* to fit one page */
+  .weather { zoom: 0.64; }  /* to fit one page */
   .nights { max-height: 145mm; }
   .chart { margin: 0; break-after: page; }
   .chart:last-child { break-after: auto; }

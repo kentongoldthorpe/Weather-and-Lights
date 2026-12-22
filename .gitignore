@@ -25,3 +25,7 @@ htmlcov/
 *.swp
 .vscode/
 .idea/
+
+# Army manual pages used as examples
+weather-light-graphic-example.pdf
+weather-light-table.pdf

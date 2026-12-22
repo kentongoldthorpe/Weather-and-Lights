@@ -2,6 +2,7 @@
 
 from io import BytesIO
 from pathlib import Path
+from textwrap import wrap
 from typing import Any
 
 from PIL import Image, ImageDraw
@@ -16,6 +17,7 @@ from weather_light.adapters.chart_data import (
     BAR_HEIGHT,
     BAR_TOP,
     DRAWING_WIDTH,
+    LETTERS,
     LEVEL_KEY,
     LIGHT_KEY,
     MOON_RADIUS,
@@ -33,11 +35,12 @@ from weather_light.core.timeline import Light
 
 WIDE, HIGH, EDGE = 13.333, 7.5, 0.4  # inches
 BLACK, WHITE, SHADE = RGBColor(0x0B, 0x0B, 0x0B), RGBColor(255, 255, 255), "F3F3F3"
-LEVEL_FILLS = {Level.GREEN: "0AAC23", Level.AMBER: "FBB315", Level.RED: "DC3C3D"}
+# Each differs in lightness too, for gray printers and color-blind readers.
+LEVEL_FILLS = {Level.GREEN: "9BE39A", Level.AMBER: "E89600", Level.RED: "A81C28"}
 LIGHT_FILLS = {
     Light.DAY: "FFE45C",
-    Light.TWILIGHT: "9A86B8",
-    Light.MOONLIGHT: "CFE6F7",
+    Light.TWILIGHT: "75609A",
+    Light.MOONLIGHT: "8FBDE0",
     Light.NIGHT: "141414",
 }
 ALIGN = {"start": PP_ALIGN.LEFT, "middle": PP_ALIGN.CENTER, "end": PP_ALIGN.RIGHT}
@@ -47,8 +50,9 @@ NAME_WIDTH = 1.25
 TABLE_TOP, HEADER_HEIGHT = 0.82, 0.26
 PICTURE_HEIGHT = 0.34
 PICTURE_ROOM = 0.4
-NOTES_HEIGHT = 0.95
+NOTES_HEIGHT = 0.62
 NAME_SIZE = 9  # points
+LINE = 1.3  # height of a line of text, for its size
 PICTURES = Path(__file__).parent.parent / "web" / "pictures"  # from scripts/
 
 
@@ -127,10 +131,27 @@ def _box(slide: Any, x: float, y: float, w: float, h: float, color: str | None) 
     box.shadow.inherit = False
 
 
-def _key(slide: Any, y: float, entries: list[tuple[str | None, str]]) -> None:
+def _key(
+    slide: Any, y: float, entries: list[tuple[str | None, str]], letters: str = ""
+) -> None:
     for n, (color, name) in enumerate(entries):
         x = EDGE + n * 1.6
         _box(slide, x, y + 0.03, 0.28, 0.16, color)
+        if letters:
+            ink = WHITE if color == LEVEL_FILLS[Level.RED] else BLACK
+            letter = letters.split()[n]
+            _text(
+                slide,
+                x,
+                y + 0.03,
+                0.28,
+                0.16,
+                letter,
+                8,
+                bold=True,
+                color=ink,
+                align=PP_ALIGN.CENTER,
+            )
         _text(slide, x + 0.32, y, 1.25, 0.22, name, 10)
 
 
@@ -179,7 +200,7 @@ def _weather_slide(slide: Any, chart: WeatherChart) -> None:
 
     below = TABLE_TOP + sum(heights) + 0.06
     colors = [(LEVEL_FILLS.get(level), name) for level, name in LEVEL_KEY.items()]
-    _key(slide, below, colors)
+    _key(slide, below, colors, " ".join(LETTERS[level] for level in LEVEL_KEY))
     _text(
         slide,
         EDGE,
@@ -200,7 +221,7 @@ def _fitted(chart: WeatherChart, width: float) -> tuple[float, list[float]]:
         for row in chart.rows:
             lines = max(_line_count(c, width * c.span, size) for c in row.cells)
             picture = PICTURE_ROOM if any(c.picture for c in row.cells) else 0
-            text = max(lines * size, NAME_SIZE) * 1.2 / 72
+            text = max(lines * size, NAME_SIZE) * LINE / 72
             heights.append(0.05 + text + picture)
         if sum(heights) <= space or size <= 6:
             return size, heights
@@ -264,8 +285,8 @@ def _cell(target: Any, cell: Cell, size: float) -> None:
 
 def _line_count(cell: Cell, width: float, size: float) -> int:
     """Roughly how many lines the text will wrap to."""
-    fits = max(int((width - 0.08) * 72 / (size * 0.5)), 1)
-    return sum(-(-len(line) // fits) or 1 for line in _cell_lines(cell))
+    fits = max(int((width - 0.08) * 72 / (size * 0.47)), 1)
+    return sum(len(wrap(line, fits)) or 1 for line in _cell_lines(cell))
 
 
 def _picture(slide: Any, name: str, x: float, top: float) -> None:

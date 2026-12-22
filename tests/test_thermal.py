@@ -1,5 +1,6 @@
 import datetime as dt
 import math
+from dataclasses import replace
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -7,7 +8,14 @@ from astral import Observer
 from astral.sun import elevation, noon
 
 from weather_light.core import thermal
-from weather_light.core.thermal import Conditions, Ground, Steel, crossover_days
+from weather_light.core.thermal import (
+    Conditions,
+    Crossing,
+    Ground,
+    Steel,
+    crossover_days,
+    warm_spell,
+)
 
 BEIJING = (39.98, 116.34, "Asia/Shanghai")
 BOISE = (43.6, -116.2, "America/Boise")
@@ -28,9 +36,9 @@ def weather(place, day, low, high, cloud=0, hours=49):
     return found
 
 
-def estimate(place, day, hours):
+def estimate(place, day, hours, steel=thermal.THIN):
     middle = noon(Observer(*place[:2]), day, ZoneInfo(place[2]))
-    return crossover_days(hours, [middle])[0]
+    return crossover_days(hours, [middle], steel)[0]
 
 
 def test_near_the_times_seen_in_beijing():
@@ -81,7 +89,44 @@ def test_surfaces_settle_at_air_temperature_without_sun_or_sky_loss():
     ]
     dry = thermal.BACKGROUNDS[0]
     for temperatures in (
-        thermal._steel(thermal.TARGETS[0], steps),
+        thermal._steel(thermal.THIN[0], steps),
         thermal._ground(dry, steps),
     ):
         assert abs(temperatures[-1] - air) < 0.01
+
+
+def test_brief_crossings_at_night_are_not_the_main_one():
+    middle = dt.datetime(2026, 12, 22, 12, tzinfo=dt.UTC)
+    first, last = middle - dt.timedelta(hours=12), middle + dt.timedelta(hours=12)
+
+    def spell(*clock):
+        pair = [
+            Crossing(middle.replace(hour=hour), warming)
+            for hour, warming in zip(clock, (True, False) * 2, strict=False)
+        ]
+        found = warm_spell(pair, middle, first, last)
+        return [time and time.hour for time in found]
+
+    assert spell(3, 5, 9, 17) == [9, 17]
+    assert spell(9, 17, 21, 22) == [9, 17]
+    assert spell(9) == [9, None]
+    assert spell() == [None, None]
+
+
+def test_thick_steel_crosses_later_than_thin():
+    day = dt.date(2026, 7, 22)
+    hours = weather(BOISE, day, 16, 34)
+    thin = estimate(BOISE, day, hours)
+    thick = estimate(BOISE, day, hours, thermal.THICK)
+    assert thin.morning and thin.evening and thick.morning and thick.evening
+    assert thin.morning.start < thick.morning.start
+    assert thin.morning.end < thick.morning.end
+    assert thin.evening.start < thick.evening.start
+    assert thin.evening.end < thick.evening.end
+
+
+def test_thin_steel_is_steady_in_strong_wind():
+    day = dt.date(2026, 7, 22)
+    hours = [replace(hour, wind_kph=120) for hour in weather(BOISE, day, 16, 34)]
+    found = thermal._steel(thermal.THIN[0], thermal._steps(hours))
+    assert max(abs(b - a) for a, b in zip(found, found[1:], strict=False)) < 1

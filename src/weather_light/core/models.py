@@ -79,3 +79,33 @@ class WeatherDay(BaseModel):
     evening: WeatherPeriod  # 1200 to 2400 local
     sources: dict[str, str]
     partial: list[str]
+
+
+class WeatherItem(BaseModel):
+    """One kind of weather, in the National Weather Service's words."""
+
+    kind: str  # such as "snow_showers"
+    intensity: str | None = None  # such as "light"
+    coverage: str | None = None  # how likely or widespread, such as "slight_chance"
+
+    @property
+    def text(self) -> str:
+        words = (self.coverage, self.intensity, self.kind)
+        return " ".join(word for word in words if word).replace("_", " ")
+
+
+class WeatherHour(BaseModel):
+    """Forecast for one hour. A field missing from `sources` has no forecast."""
+
+    start: AwareDatetime
+    temperature_c: float | None = None
+    heat_index_c: float | None = None  # the temperature when it is too cool for one
+    wind_chill_c: float | None = None  # the temperature when it is too warm for one
+    sky_cover_pct: float | None = None
+    ceiling_m: float | None = None  # None but in `sources` when there is no ceiling
+    visibility_m: float | None = None
+    wind_kph: float | None = None
+    gust_kph: float | None = None
+    humidity_pct: float | None = None
+    weather: list[WeatherItem] | None = None
+    sources: dict[str, str] = {}

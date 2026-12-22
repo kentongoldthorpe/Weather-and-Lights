@@ -1,0 +1,72 @@
+# Weather limits for the effects chart, in the units the manual uses.
+#
+# To use your unit's numbers, copy this file, change it, and set the environment
+# variable WEATHER_LIGHT_THRESHOLDS to its path.
+#
+# Red applies if any red limit is met. Green applies if all green limits are met.
+# Anything in between is amber. "CHANGED" marks where this differs from the manual;
+# docs/chart-decisions.md explains why.
+#
+# Codes: C clouds, V visibility, W wind, T temperature, H humidity, P precipitation.
+
+source = "ATP 2-01.3 (C3), Table B-12, with corrections"
+
+[[system]]
+name = "Helicopter"
+not_assessed = ["turbulence", "icing", "density altitude"]
+weather = { amber = ["blowing sand"], red = ["thunderstorms", "freezing rain", "freezing drizzle"] }
+limits = [
+    { field = "ceiling_ft", code = "C", green = { at_least = 1000 }, red = { at_most = 500 } },
+    # The manual's "2 SM (400 m)" is read as 2 SM.
+    { field = "visibility_sm", code = "V", green = { at_least = 2 }, red = { at_most = 0.5 } },
+    { field = "wind_kt", code = "W", green = { below = 35 }, red = { at_least = 45 } },
+]
+
+[[system]]
+name = "UAS"
+not_assessed = ["turbulence", "icing"]
+weather = { amber = ["light precipitation", "moderate precipitation"], red = ["heavy precipitation", "thunderstorms", "freezing rain", "freezing drizzle"] }
+limits = [
+    { field = "ceiling_ft", code = "C", green = { at_least = 3000 }, red = { below = 3000 } },
+    { field = "visibility_sm", code = "V", green = { at_least = 3 }, red = { below = 3 } },
+    { field = "wind_kt", code = "W", green = { below = 25 }, red = { at_least = 45 } },
+]
+
+[[system]]
+name = "Personnel"
+weather = { green = ["light precipitation"], amber = ["moderate precipitation", "freezing drizzle"], red = ["heavy precipitation", "freezing rain"] }
+limits = [
+    { field = "heat_index_f", code = "T", green = { at_least = 33, at_most = 84 }, red = { above = 95, below = -40 } },
+    { field = "wind_chill_f", code = "T", green = { above = 15 }, red = { below = -25 } },
+]
+
+[[system]]
+name = "Night vision"
+not_assessed = ["moonlight"]
+weather = { green = ["light precipitation", "moderate precipitation"], amber = ["heavy precipitation"] }
+limits = [
+    { field = "sky_cover_pct", code = "C", green = { below = 50 } },
+    # CHANGED: the manual says favorable at 300 ft, but marginal below 3000 ft.
+    { field = "ceiling_ft", code = "C", green = { at_least = 3000 } },
+    { field = "visibility_sm", code = "V", green = { at_least = 0.5 } },
+    { field = "temperature_f", code = "T", green = { at_least = 33, at_most = 124 } },
+]
+
+[[system]]
+name = "Visual systems"
+weather = { green = ["light precipitation"], red = ["heavy precipitation"] }
+limits = [
+    # CHANGED: the manual says unfavorable above 5/8 SM, which includes good visibility.
+    { field = "visibility_sm", code = "V", green = { above = 2 }, red = { at_most = 0.625 } },
+    { field = "temperature_f", code = "T", green = { at_least = -25, below = 100 } },
+    { field = "humidity_pct", code = "H", green = { below = 80 } },
+]
+
+[[system]]
+name = "Infrared sensors"
+weather = { green = ["light precipitation"], amber = ["moderate precipitation"], red = ["heavy precipitation", "fog", "blowing sand", "snow"] }
+limits = [
+    { field = "visibility_sm", code = "V", green = { at_least = 2 } },
+    { field = "temperature_f", code = "T", green = { at_least = 20, at_most = 125 }, red = { above = 125, below = -25 } },
+    { field = "humidity_pct", code = "H", green = { below = 80 }, red = { above = 85 } },
+]

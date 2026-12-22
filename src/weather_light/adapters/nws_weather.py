@@ -9,7 +9,12 @@ import httpx
 
 from weather_light.adapters.circuit_breaker import CircuitBreaker
 from weather_light.adapters.expiring_cache import ExpiringCache
-from weather_light.core.models import WeatherDay, WeatherPeriod
+from weather_light.core.models import (
+    WeatherDay,
+    WeatherHour,
+    WeatherItem,
+    WeatherPeriod,
+)
 from weather_light.core.ports import OutsideCoverageError, WeatherSourceError
 
 URL = "https://api.weather.gov"
@@ -18,10 +23,14 @@ TIMEOUT = 10  # seconds
 FORECAST_SECONDS = 30 * 60  # new forecasts come out about hourly
 GRID_SECONDS = 24 * 60 * 60  # which grid square a place is in rarely changes
 HOUR = dt.timedelta(hours=1)
+NO_HEAT_INDEX_BELOW = 26  # degrees C; the service gives none when it is cooler
+NO_WIND_CHILL_ABOVE = 10  # degrees C; the service gives none when it is warmer
 
 # Our fields, the service's names for them, and the units we rely on.
 LAYERS = {
     "temperature_c": ("temperature", "wmoUnit:degC"),
+    "heat_index_c": ("heatIndex", "wmoUnit:degC"),
+    "wind_chill_c": ("windChill", "wmoUnit:degC"),
     "daytime_high_c": ("maxTemperature", "wmoUnit:degC"),
     "sky_cover_pct": ("skyCover", "wmoUnit:percent"),
     "ceiling_m": ("ceilingHeight", "wmoUnit:m"),
@@ -87,6 +96,17 @@ class NwsWeatherSource:
             _weather_day(forecast, lat, lon, zone, start + dt.timedelta(days=offset))
             for offset in range(days)
         ]
+
+    def get_hours(
+        self, lat: float, lon: float, time_zone: str, day: dt.date
+    ) -> list[WeatherHour]:
+        forecast = self._get_forecast(lat, lon)
+        hour, end = _day_limits(day, ZoneInfo(time_zone))
+        hours = []
+        while hour < end:
+            hours.append(_weather_hour(forecast, hour))
+            hour += HOUR
+        return hours
 
     def _get_forecast(self, lat: float, lon: float) -> Forecast:
         place = (round(lat, 4), round(lon, 4))  # as precise as the service accepts
@@ -162,14 +182,41 @@ def _block(entry: dict[str, Any]) -> Block:
     return Block(start, start + length, entry["value"])
 
 
+def _day_limits(day: dt.date, zone: ZoneInfo) -> tuple[dt.datetime, dt.datetime]:
+    """Local midnight at both ends of a date, in UTC."""
+    dates = (day, day + dt.timedelta(days=1))
+    start, end = (
+        dt.datetime.combine(date, dt.time.min, zone).astimezone(dt.UTC)
+        for date in dates
+    )
+    return start, end
+
+
+def _weather_hour(forecast: Forecast, hour: dt.datetime) -> WeatherHour:
+    values = {}
+    for field in WeatherHour.model_fields.keys() & LAYERS.keys():
+        for block in forecast.layers[field]:
+            if block.start <= hour < block.end:
+                values[field] = block.value
+    if "temperature_c" in values:
+        temperature = values["temperature_c"]
+        if temperature < NO_HEAT_INDEX_BELOW:
+            values.setdefault("heat_index_c", temperature)
+        if temperature > NO_WIND_CHILL_ABOVE:
+            values.setdefault("wind_chill_c", temperature)
+    sources = dict.fromkeys(values, "nws")
+    if "ceiling_m" in values:
+        values["ceiling_m"] = _ceiling(values["ceiling_m"])
+    if "weather" in values:
+        values["weather"] = _weather_items(values["weather"])
+    return WeatherHour(start=hour, **values, sources=sources)
+
+
 def _weather_day(
     forecast: Forecast, lat: float, lon: float, zone: ZoneInfo, day: dt.date
 ) -> WeatherDay:
-    def local(date: dt.date, hour: int) -> dt.datetime:
-        return dt.datetime.combine(date, dt.time(hour), zone).astimezone(dt.UTC)
-
-    midnight, noon = local(day, 0), local(day, 12)
-    next_midnight = local(day + dt.timedelta(days=1), 0)
+    midnight, next_midnight = _day_limits(day, zone)
+    noon = dt.datetime.combine(day, dt.time(12), zone).astimezone(dt.UTC)
     summary = _Summary(forecast, midnight, next_midnight)
 
     def high(hourly: list[Block]) -> float:
@@ -278,21 +325,34 @@ def _lowest(blocks: list[Block]) -> float:
     return min(block.value for block in blocks)
 
 
-def _lowest_ceiling(blocks: list[Block]) -> float | None:
+def _ceiling(value: float) -> float | None:
     # The service gives -30.48 m (-100 ft) in hours without a ceiling. That is not in
     # its documentation, but it is only seen when less than most of the sky is covered.
-    return min((block.value for block in blocks if block.value >= 0), default=None)
+    return value if value >= 0 else None
+
+
+def _lowest_ceiling(blocks: list[Block]) -> float | None:
+    ceilings = (_ceiling(block.value) for block in blocks)
+    return min((c for c in ceilings if c is not None), default=None)
+
+
+def _weather_items(value: list[dict[str, Any]]) -> list[WeatherItem]:
+    return [
+        WeatherItem(
+            kind=item["weather"],
+            intensity=item["intensity"],
+            coverage=item["coverage"],
+        )
+        for item in value
+        if item["weather"] is not None
+    ]
 
 
 def _descriptions(blocks: list[Block]) -> list[str]:
     """Each kind of weather once, in the order they come. Empty if there is none."""
     found = []
     for block in blocks:
-        for item in block.value:
-            if item["weather"] is None:
-                continue
-            words = (item["coverage"], item["intensity"], item["weather"])
-            text = " ".join(word for word in words if word).replace("_", " ")
-            if text not in found:
-                found.append(text)
+        for item in _weather_items(block.value):
+            if item.text not in found:
+                found.append(item.text)
     return found

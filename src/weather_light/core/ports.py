@@ -1,7 +1,7 @@
 import datetime as dt
 from typing import Protocol
 
-from weather_light.core.models import LightDay, WeatherDay
+from weather_light.core.models import LightDay, WeatherDay, WeatherHour
 
 
 class LightSourceError(Exception):
@@ -36,4 +36,10 @@ class WeatherSource(Protocol):
         Dates beyond the forecast have rows without values. Raises
         OutsideCoverageError or WeatherSourceError if the source cannot answer.
         """
+        ...
+
+    def get_hours(
+        self, lat: float, lon: float, time_zone: str, day: dt.date
+    ) -> list[WeatherHour]:
+        """Forecasts for each hour of a local date, with the same errors."""
         ...

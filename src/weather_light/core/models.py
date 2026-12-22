@@ -36,3 +36,46 @@ class LightDay(BaseModel):
     moonset: AwareDatetime | None
     moon_illum_pct: int = Field(ge=0, le=100)  # at local noon
     sources: dict[str, str]
+
+
+class WeatherPeriod(BaseModel):
+    """Forecast for half a local day, with times in UTC.
+
+    Values are the worst of the period, except where noted. A field missing from
+    `sources` has no forecast, and one in `partial` has a forecast for only some of the
+    period. A `ceiling_m` of None that is in `sources` means there is no ceiling.
+    """
+
+    start: AwareDatetime
+    end: AwareDatetime
+    weather: list[str] | None  # such as "chance light snow showers"
+    sky_cover_pct: int | None  # average
+    ceiling_m: int | None  # lowest
+    visibility_m: int | None  # lowest
+    wind_kph: int | None  # strongest sustained
+    wind_direction_deg: int | None  # where the strongest wind comes from
+    gust_kph: int | None
+    precip_chance_pct: int | None  # highest for any part of the period
+    precip_mm: float | None  # total, with snow as water
+    snow_mm: float | None  # total depth
+    humidity_pct: int | None  # average
+    sources: dict[str, str]
+    partial: list[str]
+
+
+class WeatherDay(BaseModel):
+    """Forecast for one local date.
+
+    `sources` and `partial` here are for the high and low, as in WeatherPeriod.
+    """
+
+    date: dt.date
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    issued: AwareDatetime
+    high_c: float | None
+    low_c: float | None
+    morning: WeatherPeriod  # 0000 to 1200 local
+    evening: WeatherPeriod  # 1200 to 2400 local
+    sources: dict[str, str]
+    partial: list[str]

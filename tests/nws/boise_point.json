@@ -1,0 +1,8 @@
+{
+ "properties": {
+  "gridId": "BOI",
+  "gridX": 133,
+  "gridY": 86,
+  "forecastGridData": "https://api.weather.gov/gridpoints/BOI/133,86"
+ }
+}

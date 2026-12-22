@@ -130,3 +130,17 @@ def test_thin_steel_is_steady_in_strong_wind():
     hours = [replace(hour, wind_kph=120) for hour in weather(BOISE, day, 16, 34)]
     found = thermal._steel(thermal.THIN[0], thermal._steps(hours))
     assert max(abs(b - a) for a, b in zip(found, found[1:], strict=False)) < 1
+
+
+def test_a_colder_next_day_does_not_make_a_false_crossing_at_the_start():
+    day = dt.date(2026, 12, 22)
+    hours = [
+        replace(hour, air_c=hour.air_c - n / 4)
+        for n, hour in enumerate(weather(BOISE, day, -6, 3))
+    ]
+    whole = estimate(BOISE, day, hours)
+    late = estimate(BOISE, day, hours[5:])
+    assert whole.morning and late.morning
+    half_hour = dt.timedelta(minutes=30)
+    assert abs(whole.morning.start - late.morning.start) < half_hour
+    assert abs(whole.morning.end - late.morning.end) < half_hour

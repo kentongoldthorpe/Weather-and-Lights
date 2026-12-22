@@ -1,4 +1,5 @@
 import datetime as dt
+import html
 import json
 import re
 from io import BytesIO
@@ -11,7 +12,7 @@ from fastapi.testclient import TestClient
 from pptx import Presentation
 from pptx.enum.dml import MSO_FILL
 
-from weather_light.adapters import chart_data
+from weather_light.adapters import chart_data, method
 from weather_light.adapters.api import app, light_source, weather_source
 from weather_light.adapters.astral_light import AstralLightSource
 from weather_light.adapters.nws_weather import NwsWeatherSource
@@ -219,7 +220,7 @@ def test_slides_have_an_editable_table_with_the_same_content(client):
     response = ask(client, "/slides")
     disposition = response.headers["content-disposition"]
     assert disposition == 'attachment; filename="weather-light-2026-12-22.pptx"'
-    weather, light = Presentation(BytesIO(response.content)).slides
+    weather, light, _ = Presentation(BytesIO(response.content)).slides
     names = [shape.name for shape in weather.shapes]
     assert sum(name in ("clear", "partly", "cloudy", "snow") for name in names) == 10
     assert sum("% lit" in shape.name for shape in light.shapes) == 5
@@ -269,3 +270,39 @@ def test_colors_can_be_told_apart_in_gray(client, fills):
     assert all(f"#{color.lower()}" in style for color in fills.values())
     levels = sorted(lightness(color) for color in fills.values())
     assert all(b - a >= 14 for a, b in zip(levels, levels[1:], strict=False))
+
+
+def test_method_is_on_the_page_and_the_third_slide(client):
+    page = html.unescape(ask(client).text)
+    slide = Presentation(BytesIO(ask(client, "/slides").content)).slides[2]
+    table = next(shape.table for shape in slide.shapes if shape.has_table)
+    formulas = [row.cells[1].text for row in table.rows]
+    texts = "\n".join(s.text_frame.text for s in slide.shapes if s.has_text_frame)
+    for formula in method.FORMULAS:
+        assert formula.text in page and formula.text in formulas
+        assert formula.source is None or formula.source <= len(method.WORKS)
+    for work in method.WORKS:
+        assert work.text in page and work.text in texts
+
+
+def test_dark_letters_on_color_have_an_edge(client):
+    slide = Presentation(BytesIO(ask(client, "/slides").content)).slides[0]
+    table = next(shape.table for shape in slide.shapes if shape.has_table)
+    seen = set()
+    names = [row.cells[0].text for row in table.rows]
+    cells = [
+        c for row in list(table.rows)[names.index("Helicopter") :] for c in row.cells
+    ]
+    for cell in cells:
+        letter = re.match(r"(G|A|R|ND)(:|$)", cell.text.split("\n")[0])
+        if letter:
+            seen.add(letter[1])
+            edged = "a:effectLst" in cell._tc.xml
+            assert edged == (letter[1] != "R")
+    assert seen >= {"G", "A", "ND"}
+
+
+def test_style_address_changes_with_the_file(client):
+    page = client.get("/").text
+    address = re.search(r'href="(/static/style.css\?v=\d+)"', page)
+    assert address is not None and client.get(address[1]).status_code == 200

@@ -85,6 +85,8 @@ forecast.
   color-blind readers. The usual mid-green and red look nearly the same to people with
   the most common kind of color blindness. The light chart's colors differ in the same
   way.
+- **Dark letters on a color have a thin white edge.** Letters on red are white, which is
+  clearer there than dark letters with an edge.
 - **ND is striped gray**, not another color, which could be taken for another level.
 - **Known bad beats unknown.** If wind is red and ceiling is missing, the block is red.
 - **Unknown beats good.** If wind is green and ceiling is missing, the block is ND. If it
@@ -127,16 +129,19 @@ own moment in it. The morning window is first, then the evening one. "Or none" m
 least one pair does not cross then. ND means the forecast does not cover that time, and
 an asterisk means it covers only part of it.
 
+The surfaces need a history to start from, so the first day is run three times first, with
+its end eased into its start.
+
 **Why thin and thick.** Of the things we varied, thickness changes the time most. Thin
 steel follows the sun closely, while thick steel takes hours to warm and to cool. For
 Boise on 23 December 2026, from the forecast a day before:
 
 | Steel | Morning, dry soil | Morning, damp soil | Evening, dry soil | Evening, damp soil |
 |---|---|---|---|---|
-| 2 mm | 0856 | 0904 | 1630 | 1634 |
-| 6 mm | 0922 | 0924 | 1708 | 1702 |
-| 12 mm | 1012 | 0954 | 1834 | 1802 |
-| 25 mm | 1220 | 1106 | 2214 | 2046 |
+| 2 mm | 0902 | 0912 | 1628 | 1628 |
+| 6 mm | 0930 | 0934 | 1704 | 1656 |
+| 12 mm | 1020 | 1006 | 1822 | 1750 |
+| 25 mm | 1216 | 1120 | 2210 | 2020 |
 
 **Why a window can be wide.** It covers different things, not one uncertain time. Cloud
 widens it, because with weak sun by day and little heat lost at night the target and
@@ -145,6 +150,8 @@ soil stay close in temperature, so a small difference moves the crossover a long
 **Only the main crossover is shown**, when the target becomes warmer for the day and when
 that ends. On a cloudy night the two can be nearly the same temperature for hours. An
 infrared sensor would have little contrast then too, and the row does not show it.
+
+The formulas, values and works cited are at the bottom of the page and on the last slide.
 
 **What it leaves out.** Heat from engines, tracks, people or crews; vegetation, snow
 cover, pavement and water; rain and wet surfaces (days with likely rain or snow say "wet,
@@ -166,6 +173,9 @@ it with what your own sensors see before relying on it.**
 - **Slides are made of tables and shapes**, not pictures, so that a cell can be
   corrected or restyled for a brief.
 - **The weather pictures and moons are images** with transparent backgrounds.
+- **The last slide has the formulas and works cited** for the crossover estimate, as
+  the page does. It is left out when there is no weather chart. Both come from
+  `adapters/method.py`.
 - **They have the same content as the page**, because both are made from the same data.
 - **A slide does not update.** The time the forecast was issued is under its title.
 

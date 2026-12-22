@@ -11,8 +11,11 @@ from pptx.dml.color import RGBColor
 from pptx.enum.dml import MSO_PATTERN
 from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.oxml import parse_xml
+from pptx.oxml.ns import nsdecls
 from pptx.util import Inches, Pt
 
+from weather_light.adapters import method
 from weather_light.adapters.chart_data import (
     BAR_HEIGHT,
     BAR_TOP,
@@ -46,6 +49,14 @@ LIGHT_FILLS = {
 ALIGN = {"start": PP_ALIGN.LEFT, "middle": PP_ALIGN.CENTER, "end": PP_ALIGN.RIGHT}
 ARROWS = "↓↙←↖↑↗→↘"  # the way the wind blows, for wind from N, NE, E and so on
 GRID_STYLE = "{5940675A-B579-460E-94D1-54222C63F5DA}"  # "No Style, Table Grid"
+# A thin white edge behind letters. PowerPoint draws the glow, and Keynote the shadow.
+# An outline would cover part of the letters.
+EDGED = (
+    f"<a:effectLst {nsdecls('a')}>"
+    '<a:glow rad="19050"><a:srgbClr val="FFFFFF"/></a:glow>'
+    '<a:outerShdw blurRad="25400" dist="0" algn="ctr" rotWithShape="0">'
+    '<a:srgbClr val="FFFFFF"/></a:outerShdw></a:effectLst>'
+)
 NAME_WIDTH = 1.25
 TABLE_TOP, HEADER_HEIGHT = 0.82, 0.26
 PICTURE_HEIGHT = 0.34
@@ -62,20 +73,26 @@ def make_slides(light: LightChart, weather: WeatherChart | None) -> bytes:
     if weather is not None:
         _weather_slide(_add_slide(deck, weather.heading), weather)
     _light_slide(_add_slide(deck, light.heading), light)
+    if weather is not None:  # the method is for the crossover in that chart
+        _method_slide(_titled_slide(deck, method.TITLE, method.INTRODUCTION))
     file = BytesIO()
     deck.save(file)
     return file.getvalue()
 
 
 def _add_slide(deck: Any, heading: Heading) -> Any:
+    text = f"{heading.place}. All times are local: {heading.zone}."
+    if heading.issued:
+        text += f" Forecast issued {heading.issued}."
+    return _titled_slide(deck, heading.title, text)
+
+
+def _titled_slide(deck: Any, name: str, text: str) -> Any:
     slide = deck.slides.add_slide(deck.slide_layouts[5])  # title only
     title = slide.shapes.title
     title.left, title.top = Inches(EDGE), Inches(0.15)
     title.width, title.height = Inches(WIDE - 2 * EDGE), Inches(0.4)
-    _write(title.text_frame, heading.title, 20, bold=True)
-    text = f"{heading.place}. All times are local: {heading.zone}."
-    if heading.issued:
-        text += f" Forecast issued {heading.issued}."
+    _write(title.text_frame, name, 20, bold=True)
     _text(slide, EDGE, 0.52, WIDE - 2 * EDGE, 0.25, text, 11)
     return slide
 
@@ -88,6 +105,7 @@ def _write(
     bold: bool = False,
     color: RGBColor = BLACK,
     align: PP_ALIGN = PP_ALIGN.LEFT,
+    edged: bool = False,
 ) -> None:
     """Fill a frame with lines of text, without the default padding."""
     frame.word_wrap = True
@@ -100,6 +118,8 @@ def _write(
         for run in paragraph.runs:
             run.font.size, run.font.bold = Pt(size), bold
             run.font.color.rgb = color
+            if edged:
+                run.font.fill._xPr.find("{*}solidFill").addnext(parse_xml(EDGED))
 
 
 def _text(
@@ -117,7 +137,7 @@ def _fill(fill: Any, color: str | None) -> None:
         return
     fill.patterned()
     fill.pattern = MSO_PATTERN.WIDE_UPWARD_DIAGONAL
-    fill.fore_color.rgb = RGBColor(0xC4, 0xC4, 0xC4)
+    fill.fore_color.rgb = RGBColor(0xDA, 0xDA, 0xDA)
     fill.back_color.rgb = WHITE
 
 
@@ -150,6 +170,7 @@ def _key(
                 8,
                 bold=True,
                 color=ink,
+                edged=ink == BLACK,
                 align=PP_ALIGN.CENTER,
             )
         _text(slide, x + 0.32, y, 1.25, 0.22, name, 10)
@@ -267,7 +288,13 @@ def _cell(target: Any, cell: Cell, size: float) -> None:
     text = "\n".join(["\u00a0", *lines] if cell.picture else lines)
     rated = cell.level is not None
     _write(
-        target.text_frame, text, size, bold=rated, color=color, align=PP_ALIGN.CENTER
+        target.text_frame,
+        text,
+        size,
+        bold=rated,
+        color=color,
+        align=PP_ALIGN.CENTER,
+        edged=rated and color == BLACK,
     )
     if cell.picture:
         # A tall blank line keeps room for it, whatever the row's height becomes.
@@ -345,6 +372,7 @@ def _night(slide: Any, row: NightRow, top: float, across: float, down: float) ->
             size,
             bold=label.bold,
             color=WHITE if label.color == "white" else BLACK,
+            edged=label.color == "dark",
             align=ALIGN[label.anchor],
         )
 
@@ -365,3 +393,60 @@ def _moon(slide: Any, row: NightRow, x: float, y: float, scale: float) -> None:
     size = 2 * (MOON_RADIUS + 1) * scale
     place = (Inches(n) for n in (x - size / 2, y - size / 2, size, size))
     slide.shapes.add_picture(file, *place).name = row.moon_name
+
+
+# Method slide
+
+
+def _method_slide(slide: Any) -> None:
+    top, left_width, gap = 0.95, 6.9, 0.25
+    row_height = 0.29
+    rows = len(method.FORMULAS) + 1
+    shape = slide.shapes.add_table(
+        rows,
+        3,
+        Inches(EDGE),
+        Inches(top),
+        Inches(left_width),
+        Inches(rows * row_height),
+    )
+    table = shape.table
+    style = shape._element.graphic.graphicData.tbl.tblPr
+    style.find("{*}tableStyleId").text = GRID_STYLE
+    table.first_row = table.horz_banding = False
+    for column, width in zip(table.columns, (1.75, 4.55, 0.6), strict=True):
+        column.width = Inches(width)
+    for n, text in enumerate(("What", "Formula", "Source")):
+        _name(table.cell(0, n), text)
+    for r, formula in enumerate(method.FORMULAS, start=1):
+        _name(table.cell(r, 0), formula.name)
+        source = (
+            f"[{formula.source}]" if formula.source else "–"
+        )  # not empty, or the row grows
+        for c, text in ((1, formula.text), (2, source)):
+            cell = table.cell(r, c)
+            _write(cell.text_frame, text, 10)
+            cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+            _margins(cell)
+    for row in table.rows:
+        row.height = Inches(row_height)
+    below = top + rows * row_height + 0.1
+    notes = "\n".join((method.SYMBOLS, method.VALUES, method.LIMITS))
+    _text(slide, EDGE, below, left_width, 1.6, notes, 9)
+
+    x = EDGE + left_width + gap
+    width = WIDE - EDGE - x
+    _text(slide, x, top, width, row_height, "Works cited", 12, bold=True)
+    box = slide.shapes.add_textbox(
+        Inches(x), Inches(top + row_height), Inches(width), Inches(5.9)
+    )
+    works = [f"[{n}] {work.text}" for n, work in enumerate(method.WORKS, start=1)]
+    _write(box.text_frame, "\n".join(works), 9)
+    box.text_frame.vertical_anchor = MSO_ANCHOR.TOP
+    for paragraph, work in zip(box.text_frame.paragraphs, method.WORKS, strict=True):
+        paragraph.space_after = Pt(4)
+        if work.link:
+            run = paragraph.add_run()
+            run.text = " Link"
+            run.font.size = Pt(9)
+            run.hyperlink.address = work.link

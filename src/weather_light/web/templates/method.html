@@ -1,0 +1,28 @@
+<section class="chart method">
+  <h2>{{ method.TITLE }}</h2>
+  <p>{{ method.INTRODUCTION }}</p>
+  <h3>Formulas</h3>
+  <div class="wide">
+    <table class="formulas">
+      <thead><tr><th scope="col">What</th><th scope="col">Formula</th><th scope="col">Source</th></tr></thead>
+      <tbody>
+        {% for formula in method.FORMULAS %}
+        <tr>
+          <th scope="row">{{ formula.name }}</th>
+          <td>{{ formula.text }}</td>
+          <td>{% if formula.source %}<a href="#work-{{ formula.source }}">[{{ formula.source }}]</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="note">{{ method.SYMBOLS }}</p>
+  <p class="note">{{ method.VALUES }}</p>
+  <p class="note">{{ method.LIMITS }}</p>
+  <h3>Works cited</h3>
+  <ol>
+    {% for work in method.WORKS %}
+    <li id="work-{{ loop.index }}">{{ work.text }}{% if work.link %} <a href="{{ work.link }}">{{ work.link }}</a>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</section>

@@ -4,14 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Weather and light</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/app.js" defer></script>
+  <link rel="stylesheet" href="{{ static('style.css') }}">
+  <script src="{{ static('app.js') }}" defer></script>
 </head>
 <body>
 <main>
   <form action="/" method="get">
     <header>
       <h1>Weather and light</h1>
+      <p class="hint">South and west are negative. Weather covers the United States only.</p>
       <label class="theme"><input type="checkbox" id="light-page"> Light page</label>
     </header>
     <div class="fields">
@@ -37,18 +38,17 @@
           {% endfor %}
         </select>
       </label>
+      <div class="buttons">
+        <button>Show charts</button>
+        <button class="second" formaction="/slides">Download PowerPoint</button>
+      </div>
     </div>
     <datalist id="time-zones">
       {% for name in time_zones %}
       <option>{{ name }}</option>
       {% endfor %}
     </datalist>
-    <p class="hint">South and west are negative. Weather covers the United States only.</p>
-    <div class="buttons">
-      <button>Show charts</button>
-      <button class="second" formaction="/slides">Download PowerPoint</button>
-      <output id="progress"></output>
-    </div>
+    <output id="progress"></output>
     {% if errors %}
     <ul class="problem" role="alert">
       {% for error in errors %}
@@ -65,6 +65,7 @@
   <p class="problem" role="alert">No weather chart. {{ charts.problem }}.</p>
   {% endif %}
   {% with chart = charts.light %}{% include "light.html" %}{% endwith %}
+  {% if charts.weather %}{% include "method.html" %}{% endif %}
   {% endif %}
 </main>
 </body>

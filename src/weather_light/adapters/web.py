@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, ValidationError
 
-from weather_light.adapters import chart_data
+from weather_light.adapters import chart_data, method
 from weather_light.adapters.chart_data import LightChart, Place, WeatherChart
 from weather_light.adapters.crossover import estimate_crossover
 from weather_light.adapters.slides import make_slides
@@ -42,6 +42,12 @@ LABELS = {
 router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(FOLDER / "templates")
 templates.env.trim_blocks = templates.env.lstrip_blocks = True
+
+
+def _static(name: str) -> str:
+    """An address that changes with the file, so browsers do not keep an old one."""
+    changed = (FOLDER / "static" / name).stat().st_mtime_ns
+    return f"/static/{name}?v={changed}"
 
 
 class ChartRequest(BaseModel):
@@ -115,6 +121,8 @@ def _page(
         "time_zones": _time_zones(),
         "max_days": MAX_DAYS,
         "drawing": chart_data,
+        "method": method,
+        "static": _static,
         "level_key": chart_data.LEVEL_KEY,
         "level_letters": chart_data.LETTERS,
         "light_key": chart_data.LIGHT_KEY,

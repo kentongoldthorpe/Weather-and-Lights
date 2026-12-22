@@ -8,7 +8,7 @@ method and its limits.
 import datetime as dt
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 STEP = dt.timedelta(minutes=2)
 WARM_UP_DAYS = 3  # repeats of the first day, for the ground to settle
@@ -205,7 +205,7 @@ def _step(
 ) -> _Step:
     height = math.sin(math.radians(elevation))
     # Haurwitz for a clear sky, and Kasten and Czeplak for cloud.
-    clear = 1098 * height * math.exp(-0.057 / height) if height > 0 else 0.0
+    clear = 1098 * height * math.exp(-0.059 / height) if height > 0 else 0.0
     sunlight = clear * (1 - 0.75 * cloud**3.4)
     vapour = humidity / 100 * _saturation(air_c)
     air = air_c + KELVIN
@@ -235,8 +235,29 @@ def _gain(step: _Step, surface: float, absorbs: float, emits: float) -> float:
 
 
 def _warm_up(weather: list[_Step]) -> list[_Step]:
-    day = weather[: round(dt.timedelta(days=1) / STEP)]
-    return day * WARM_UP_DAYS
+    """The first day repeated, and eased so that its end leads into its start.
+
+    Without that, a day that ends colder than it began makes a jump between repeats,
+    and steel follows it faster than soil, which looks like a crossover.
+    """
+    count = round(dt.timedelta(days=1) / STEP)
+    day, after = weather[:count], weather[min(count, len(weather) - 1)]
+    first = day[0]
+    eased = []
+    for n, step in enumerate(day):
+        part = n / count
+        eased.append(
+            replace(
+                step,
+                sky=step.sky + (first.sky - after.sky) * part,
+                air=step.air + (first.air - after.air) * part,
+                vapour=max(step.vapour + (first.vapour - after.vapour) * part, 0),
+                transfer=max(
+                    step.transfer + (first.transfer - after.transfer) * part, 5.7
+                ),
+            )
+        )
+    return eased * WARM_UP_DAYS
 
 
 def _steel(steel: Steel, weather: list[_Step]) -> list[float]:

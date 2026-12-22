@@ -1,0 +1,138 @@
+/* Print always uses these. Screens are dark unless "Light page" is ticked. */
+:root {
+  color-scheme: light;
+  --page: #fff;
+  --ink: #0b0b0b;
+  --soft-ink: #333;
+  --panel: #f3f3f3;
+  --field: #fff;
+  --line: #c2c2c2;
+  --strong-line: #0b0b0b;
+  --accent: #1f4e79;
+  --accent-ink: #fff;
+  --problem: #fdecec;
+  --stripe-1: #e4e4e4;
+  --stripe-2: #c4c4c4;
+  --cloud: #8d98a5;
+  --sun: #e69500;
+  --water: #2f7fd1;
+  --moon-dark: #444;
+  --moon-lit: #fff;
+}
+@media screen {
+  :root:not(:has(#light-page:checked)) {
+    color-scheme: dark;
+    --page: #191919;
+    --ink: #f0f0f0;
+    --soft-ink: #bdbdbd;
+    --panel: #262626;
+    --field: #191919;
+    --line: #474747;
+    --strong-line: #9a9a9a;
+    --accent: #8ec1f0;
+    --accent-ink: #0b0b0b;
+    --problem: #3d2020;
+    --stripe-1: #3a3a3a;
+    --stripe-2: #575757;
+    --cloud: #aab4bf;
+    --sun: #ffc233;
+    --water: #6db3f5;
+    --moon-dark: #333;
+    --moon-lit: #f6efd2;
+  }
+}
+
+body {
+  margin: 0;
+  padding: 16px;
+  background: var(--page);
+  color: var(--ink);
+  font: 14px/1.35 system-ui, sans-serif;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+main { max-width: 1100px; margin: auto; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 20px; margin: 0 0 4px; }
+p { margin: 4px 0; }
+
+/* The form */
+form { padding: 16px; background: var(--panel); border-radius: 8px; }
+form header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+label.theme { display: flex; align-items: center; font-weight: 400; }
+.fields { display: flex; flex-wrap: wrap; gap: 12px; }
+label { display: grid; gap: 4px; font-weight: 600; }
+input, select, button { font: inherit; padding: 8px; border-radius: 4px; }
+input, select { border: 1px solid #767676; background: var(--field); color: inherit; }
+input::placeholder { color: #808080; font-weight: 400; }
+input[type="number"] { width: 9em; }
+input[list] { width: 15em; }
+.hint { color: var(--soft-ink); }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+button { padding: 9px 16px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+button.second { background: var(--field); color: var(--accent); }
+.problem { margin: 12px 0 0; padding: 10px 14px; border-left: 4px solid #dc3c3d; background: var(--problem); list-style: none; }
+
+/* Both charts */
+.chart { margin-top: 28px; }
+.wide { overflow-x: auto; margin-block: 12px; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-block: 8px; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.key b { width: 28px; border: 1px solid #767676; font-size: 12px; line-height: 16px; text-align: center; }
+.note { font-size: 12px; color: var(--soft-ink); }
+
+/* The weather table */
+table { border-collapse: collapse; width: 100%; min-width: 900px; table-layout: fixed; font-size: 12px; }
+th, td { border: 1px solid var(--line); padding: 4px; text-align: center; overflow-wrap: anywhere; }
+th { background: var(--panel); }
+th.name { width: 104px; text-align: left; }
+.day { border-left: 2px solid var(--strong-line); }
+.wind { width: 18px; height: 18px; }
+.wind path { fill: none; stroke: currentColor; stroke-width: 2; }
+small { display: block; width: fit-content; margin: auto; font-size: 11px; }
+.green { background: #0aac23; color: #0b0b0b; }
+.amber { background: #fbb315; color: #0b0b0b; }
+.red { background: #dc3c3d; color: #fff; }
+.unknown { background: repeating-linear-gradient(135deg, var(--stripe-1) 0 5px, var(--stripe-2) 5px 7px); }
+td:is(.green, .amber, .red, .unknown) div { font-size: 13px; font-weight: 700; }
+td.unknown :is(div, small) { width: fit-content; margin: auto; padding-inline: 3px; background: var(--page); }
+
+/* The weather pictures */
+.hidden { position: absolute; }
+.picture { display: block; width: 48px; height: 34px; margin: 2px auto 4px; }
+.sun { fill: var(--sun); stroke: var(--sun); stroke-width: 2; stroke-linecap: round; }
+.cloud { fill: var(--cloud); stroke: var(--page); stroke-width: 1.5; }
+.rain, .snow { fill: none; stroke: var(--water); stroke-width: 2.2; stroke-linecap: round; }
+.snow { stroke-width: 1.4; }
+.ice { fill: var(--water); }
+.bolt { fill: var(--sun); stroke: var(--page); stroke-width: 1; }
+.fog, .dust { fill: none; stroke: var(--cloud); stroke-width: 3; stroke-linecap: round; }
+.dust { stroke: #b98a4a; }
+
+/* The light drawing */
+.nights { display: block; width: 100%; min-width: 760px; }
+.nights text { font: 12px system-ui, sans-serif; fill: var(--ink); }
+.nights .bold { font-weight: 700; }
+.nights .on-dark { fill: #0b0b0b; }
+.nights .on-white { fill: #fff; }
+.nights line { stroke: #767676; }
+.outline { fill: none; stroke: var(--strong-line); }
+.moon circle { fill: var(--moon-dark); stroke: #767676; }
+.moon polygon { fill: var(--moon-lit); }
+.key rect { stroke: #767676; }
+.light-day { fill: #ffe45c; }
+.light-twilight { fill: #9a86b8; }
+.light-moonlight { fill: #cfe6f7; }
+.light-night { fill: #141414; }
+.light-unknown { fill: url(#no-data); }
+
+@page { size: landscape; margin: 10mm; }
+@media print {
+  body { padding: 0; }
+  form { display: none; }
+  .wide { overflow: visible; }
+  .weather { zoom: 0.7; }  /* to fit one page */
+  .nights { max-height: 145mm; }
+  .chart { margin: 0; break-after: page; }
+  .chart:last-child { break-after: auto; }
+}

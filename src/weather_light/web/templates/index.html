@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weather and light</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<main>
+  <form action="/" method="get">
+    <header>
+      <h1>Weather and light</h1>
+      <label class="theme"><input type="checkbox" id="light-page"> Light page</label>
+    </header>
+    <div class="fields">
+      <label>Latitude
+        <input name="lat" type="number" min="-90" max="90" step="any" required
+               placeholder="43.6135" value="{{ values.lat }}">
+      </label>
+      <label>Longitude
+        <input name="lon" type="number" min="-180" max="180" step="any" required
+               placeholder="-116.2035" value="{{ values.lon }}">
+      </label>
+      <label>Time zone at that location
+        <input name="time_zone" list="time-zones" required autocomplete="off"
+               placeholder="America/Boise" value="{{ values.time_zone }}">
+      </label>
+      <label>First day
+        <input name="start" type="date" required value="{{ values.start }}">
+      </label>
+      <label>Days
+        <select name="days">
+          {% for n in range(1, max_days + 1) %}
+          <option{% if values.days == n|string %} selected{% endif %}>{{ n }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <datalist id="time-zones">
+      {% for name in time_zones %}
+      <option>{{ name }}</option>
+      {% endfor %}
+    </datalist>
+    <p class="hint">South and west are negative. Weather covers the United States only.</p>
+    <div class="buttons">
+      <button>Show charts</button>
+      <button class="second" formaction="/slides">Download PowerPoint</button>
+      <output id="progress"></output>
+    </div>
+    {% if errors %}
+    <ul class="problem" role="alert">
+      {% for error in errors %}
+      <li>{{ error }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </form>
+
+  {% if charts %}
+  {% if charts.weather %}
+  {% with chart = charts.weather %}{% include "weather.html" %}{% endwith %}
+  {% else %}
+  <p class="problem" role="alert">No weather chart. {{ charts.problem }}.</p>
+  {% endif %}
+  {% with chart = charts.light %}{% include "light.html" %}{% endwith %}
+  {% endif %}
+</main>
+</body>
+</html>

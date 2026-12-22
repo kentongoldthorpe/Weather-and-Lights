@@ -1,0 +1,46 @@
+<section class="chart">
+  {% include "heading.html" %}
+  <div class="wide">
+    <svg class="nights" role="img"
+         viewBox="0 0 {{ drawing.DRAWING_WIDTH }} {{ drawing.ROW_HEIGHT * chart.rows|length }}"
+         aria-label="Sunlight, twilight, moonlight and darkness from noon to noon">
+      <defs>
+        <pattern id="no-data" width="7" height="7" patternUnits="userSpaceOnUse"
+                 patternTransform="rotate(45)">
+          <rect width="7" height="7" style="fill: var(--stripe-1)"/>
+          <rect width="2" height="7" style="fill: var(--stripe-2)"/>
+        </pattern>
+      </defs>
+      {% for row in chart.rows %}
+      <g transform="translate(0 {{ loop.index0 * drawing.ROW_HEIGHT }})">
+        {% for tick in row.ticks %}
+        <line x1="{{ tick }}" x2="{{ tick }}" y1="{{ drawing.BAR_TOP - 4 }}" y2="{{ drawing.BAR_TOP }}"/>
+        {% endfor %}
+        {% for bar in row.bars %}
+        <rect class="light-{{ bar.light }}" x="{{ bar.x }}" y="{{ drawing.BAR_TOP }}"
+              width="{{ bar.width }}" height="{{ drawing.BAR_HEIGHT }}"><title>{{ bar.title }}</title></rect>
+        {% endfor %}
+        <rect class="outline" x="{{ drawing.BAR_LEFT }}" y="{{ drawing.BAR_TOP }}"
+              width="{{ drawing.BAR_WIDTH }}" height="{{ drawing.BAR_HEIGHT }}"/>
+        <g class="moon" transform="translate({{ drawing.MOON_X }} {{ drawing.MOON_Y }})">
+          <title>{{ row.moon_name }}</title>
+          <circle r="{{ drawing.MOON_RADIUS }}"/>
+          <polygon points="{% for x, y in row.moon %}{{ x }},{{ y }} {% endfor %}"/>
+        </g>
+        {% for label in row.labels %}
+        <text x="{{ label.x }}" y="{{ label.y }}" text-anchor="{{ label.anchor }}"
+              class="{{ 'bold' if label.bold }} on-{{ label.color }}">{{ label.text }}</text>
+        {% endfor %}
+      </g>
+      {% endfor %}
+    </svg>
+  </div>
+  <div class="key">
+    {% for light, name in light_key.items() %}
+    <span><svg width="28" height="16"><rect class="light-{{ light }}" width="28" height="16"/></svg>{{ name }}</span>
+    {% endfor %}
+  </div>
+  {% for note in chart.notes %}
+  <p class="note">{{ note }}</p>
+  {% endfor %}
+</section>

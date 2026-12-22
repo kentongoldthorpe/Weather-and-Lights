@@ -1,0 +1,35 @@
+# Weather and light
+
+Light, illumination and weather charts for IPOE, in a browser or as PowerPoint slides.
+
+## Run it
+
+```
+uv run uvicorn weather_light.adapters.api:app
+```
+
+Then open http://127.0.0.1:8000. Enter a location, its time zone and the first day, and
+choose **Show charts** or **Download PowerPoint**.
+
+Light data is worldwide, from the US Naval Observatory, with calculated values for what
+it does not supply or when it is down. Weather is from the National Weather Service and
+covers the United States only.
+
+## Before planning with it
+
+The effects ratings are based on example thresholds with corrections of our own.
+[docs/chart-decisions.md](docs/chart-decisions.md) lists them, and says how to use your
+unit's numbers instead.
+
+## Data as JSON
+
+`/light` and `/weather` take `lat`, `lon`, `time_zone`, `start` and `days`. Details are at
+`/docs`.
+
+## Check changes
+
+```
+uv run pytest
+uv run ruff check
+uv run ty check
+```

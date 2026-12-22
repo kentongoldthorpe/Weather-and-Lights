@@ -1,16 +1,22 @@
 import datetime as dt
 import json
 import re
+from io import BytesIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from pptx import Presentation
+from pptx.enum.dml import MSO_FILL
 
+from weather_light.adapters import chart_data
 from weather_light.adapters.api import app, light_source, weather_source
 from weather_light.adapters.astral_light import AstralLightSource
 from weather_light.adapters.nws_weather import NwsWeatherSource
+from weather_light.adapters.slides import PICTURES
+from weather_light.core.models import WeatherHour, WeatherItem, WeatherPeriod
 from weather_light.core.timeline import MARGIN, Light, nights
 
 SAVED = Path(__file__).parent / "nws"
@@ -63,7 +69,7 @@ def test_polar_winter_has_no_sunlight():
 def test_page_does_not_guess_where_the_moon_is(client):
     lat, lon, time_zone = UTQIAGVIK
     params = {"lat": lat, "lon": lon, "time_zone": time_zone, "days": 1}
-    page = client.get("/chart/light", params={**params, "start": "2026-12-22"}).text
+    page = client.get("/", params={**params, "start": "2026-12-22"}).text
     assert "moon: no data" in page
 
 
@@ -85,25 +91,163 @@ def client(monkeypatch):
     return TestClient(app)
 
 
-def test_light_page(client):
-    page = client.get("/chart/light", params={**BOISE, "start": "2026-12-20"}).text
+def ask(client, path="/", **changes):
+    return client.get(path, params={**BOISE, "start": "2026-12-22", **changes})
+
+
+def test_form_comes_first(client):
+    page = client.get("/").text
+    assert '<form action="/" method="get">' in page
+    assert "<option>America/Boise</option>" in page
+    assert '<section class="chart' not in page
+
+
+def test_form_keeps_what_was_entered(client):
+    page = ask(client, days=3).text
+    assert 'value="43.6135"' in page and 'value="America/Boise"' in page
+    assert "<option selected>3</option>" in page
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"lat": "95"}, "Latitude: "),
+        ({"time_zone": "Mars/Base"}, "Time zone: unknown time zone"),
+        ({"start": "soon"}, "First day: "),
+        ({"days": "8"}, "Days: "),
+    ],
+)
+@pytest.mark.parametrize("path", ["/", "/slides"])
+def test_mistakes_are_explained_on_the_form(client, path, changes, message):
+    response = ask(client, path, **changes)
+    assert response.status_code == 422
+    assert message in response.text and "<form" in response.text
+
+
+def test_input_is_escaped(client):
+    page = ask(client, time_zone='"><script>alert(1)</script>').text
+    assert "<script>alert" not in page
+
+
+def test_light_chart(client):
+    page = ask(client).text
     assert "America/Boise (UTC-07:00)" in page
-    assert page.count("SS 17") == 5
+    assert len(re.findall(r">SS 17\d\d</text>", page)) == 5
 
 
-def test_weather_page(client):
-    page = client.get("/chart/weather", params={**BOISE, "start": "2026-12-22"}).text
+def test_weather_chart(client):
+    page = ask(client).text
+    assert "<small>no C/V data</small>" in page
     assert "Forecast issued <strong>21 Dec 1635" in page
-    row = re.search(r'scope="row">Helicopter</th>(.*?)</tr>', page)
+    row = re.search(r'scope="row">Helicopter</th>(.*?)</tr>', page, re.DOTALL)
     assert row is not None
-    cells = re.findall(r'class="effect (\w+)', row[1])
+    cells = re.findall(r'<td class="(\w+)', row[1])
     assert len(cells) == 10
     # Ceiling and visibility end on the 23rd, so nothing is green after that.
     assert cells[2] == "green"
     assert "green" not in cells[3:]
     assert "turbulence" in page
+    row = re.search(r'scope="row">Crossover \(est.\)</th>(.*?)</tr>', page, re.DOTALL)
+    assert row is not None and row[1].count("AM ") == row[1].count("PM ") == 5
+    assert "Crossover is an estimate" in page
 
 
 def test_only_timed_near_the_forecast(client):
-    page = client.get("/chart/weather", params={**BOISE, "start": "2026-12-25"}).text
-    assert "<small>" not in page
+    small = re.findall("<small>(.*?)</small>", ask(client, start="2026-12-25").text)
+    small = [text for text in small if not text.startswith("wet")]
+    assert small and all(text.startswith("no ") for text in small)
+
+
+def picture(sky, *items):
+    period = WeatherPeriod.model_construct(sky_cover_pct=sky)
+    weather = [WeatherItem(kind=kind, coverage=chance) for kind, chance in items]
+    hour = WeatherHour(start=dt.datetime(2026, 1, 1, tzinfo=dt.UTC), weather=weather)
+    return chart_data._picture(period, [hour])
+
+
+def test_picture_shows_the_worst_likely_weather_or_the_sky():
+    assert picture(90, ("rain", "likely"), ("thunderstorms", "chance")) == "thunder"
+    assert picture(90, ("rain", "likely"), ("thunderstorms", "isolated")) == "rain"
+    assert picture(40, ("snow", "slight_chance")) == "partly"
+    assert (picture(5), picture(90), picture(None)) == ("clear", "cloudy", "")
+
+
+def test_every_picture_is_drawn(client):
+    page = ask(client).text
+    for name in {*chart_data.PICTURES.values(), "clear", "partly", "cloudy"}:
+        assert f'<symbol id="{name}"' in page
+        assert (PICTURES / f"{name}.png").exists()
+
+
+def area(points):
+    pairs = zip(points, [*points[1:], points[0]], strict=True)
+    return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in pairs)) / 2
+
+
+@pytest.mark.parametrize("lit", [0.0, 0.14, 0.5, 0.85, 1.0])
+def test_moon_is_drawn_with_the_right_part_lit(lit):
+    disc = area(chart_data._moon_outline(1.0, True))
+    outline = chart_data._moon_outline(lit, True)
+    assert area(outline) / disc == pytest.approx(lit, abs=0.01)
+
+
+def test_moon_is_lit_on_the_side_seen_from_each_hemisphere():
+    # The moon was waxing on 27 September 2014, and waning two weeks later.
+    def middle(lat, day):
+        place = chart_data.Place(lat, 20.9669, "Europe/Warsaw")
+        row = chart_data._night(night((lat, *WARSAW[1:]), day), place)
+        return sum(x for x, _ in row.moon), row.moon_name
+
+    waxing, name = middle(52, dt.date(2014, 9, 27))
+    assert waxing > 0 and name.startswith("waxing crescent")
+    waning, name = middle(52, dt.date(2014, 10, 11))
+    assert waning < 0 and name.startswith("waning gibbous")
+    assert middle(-35, dt.date(2014, 9, 27))[0] < 0
+
+
+def test_light_is_shown_without_weather(client, monkeypatch):
+    abroad = httpx.MockTransport(lambda request: httpx.Response(404, json={}))
+    source = NwsWeatherSource(httpx.Client(transport=abroad))
+    monkeypatch.setitem(app.dependency_overrides, weather_source, lambda: source)
+    page = ask(client).text
+    assert "No weather chart. The National Weather Service only covers" in page
+    assert page.count('<section class="chart') == 1
+    assert len(Presentation(BytesIO(ask(client, "/slides").content)).slides) == 1
+
+
+def test_slides_have_an_editable_table_with_the_same_content(client):
+    response = ask(client, "/slides")
+    disposition = response.headers["content-disposition"]
+    assert disposition == 'attachment; filename="weather-light-2026-12-22.pptx"'
+    weather, light = Presentation(BytesIO(response.content)).slides
+    names = [shape.name for shape in weather.shapes]
+    assert sum(name in ("clear", "partly", "cloudy", "snow") for name in names) == 10
+    assert sum("% lit" in shape.name for shape in light.shapes) == 5
+    table = next(shape.table for shape in weather.shapes if shape.has_table)
+    rows = {row.cells[0].text: row.cells for row in table.rows}
+    assert len(table.columns) == 11
+    assert rows["Helicopter"][3].text == "G"
+    assert rows["Helicopter"][4].text == "ND: C/V"
+    assert rows["Helicopter"][4].fill.type == MSO_FILL.PATTERNED
+    texts = [s.text_frame.text for s in light.shapes if s.has_text_frame]
+    assert sum(text.startswith("SS 17") for text in texts) == 5
+
+
+@pytest.mark.parametrize("days", [1, 7])
+def test_slides_fit_the_page(client, days):
+    deck = Presentation(BytesIO(ask(client, "/slides", days=days).content))
+    for slide in deck.slides:
+        for shape in slide.shapes:
+            assert shape.left >= 0 and shape.top >= 0
+            assert shape.left + shape.width <= deck.slide_width
+            assert shape.top + shape.height <= deck.slide_height
+
+
+def test_old_addresses_lead_to_the_page(client):
+    response = client.get("/chart/light?lat=1&lon=2", follow_redirects=False)
+    assert response.headers["location"] == "/?lat=1&lon=2"
+
+
+def test_style_and_script_are_served(client):
+    for name in ("style.css", "app.js"):
+        assert client.get(f"/static/{name}").status_code == 200

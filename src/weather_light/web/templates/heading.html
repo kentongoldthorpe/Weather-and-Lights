@@ -1,0 +1,8 @@
+<h2>{{ chart.heading.title }}</h2>
+<p>
+  {{ chart.heading.place }}. All times are local:
+  <strong>{{ chart.heading.zone }}</strong>.
+  {% if chart.heading.issued %}
+  Forecast issued <strong>{{ chart.heading.issued }}</strong>.
+  {% endif %}
+</p>

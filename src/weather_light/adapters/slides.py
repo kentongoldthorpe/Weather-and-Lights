@@ -1,0 +1,346 @@
+"""The charts as PowerPoint tables and shapes, which can be edited there."""
+
+from io import BytesIO
+from pathlib import Path
+from typing import Any
+
+from PIL import Image, ImageDraw
+from pptx import Presentation
+from pptx.dml.color import RGBColor
+from pptx.enum.dml import MSO_PATTERN
+from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.util import Inches, Pt
+
+from weather_light.adapters.chart_data import (
+    BAR_HEIGHT,
+    BAR_TOP,
+    DRAWING_WIDTH,
+    LEVEL_KEY,
+    LIGHT_KEY,
+    MOON_RADIUS,
+    MOON_X,
+    MOON_Y,
+    ROW_HEIGHT,
+    Cell,
+    Heading,
+    LightChart,
+    NightRow,
+    WeatherChart,
+)
+from weather_light.core.effects import Level
+from weather_light.core.timeline import Light
+
+WIDE, HIGH, EDGE = 13.333, 7.5, 0.4  # inches
+BLACK, WHITE, SHADE = RGBColor(0x0B, 0x0B, 0x0B), RGBColor(255, 255, 255), "F3F3F3"
+LEVEL_FILLS = {Level.GREEN: "0AAC23", Level.AMBER: "FBB315", Level.RED: "DC3C3D"}
+LIGHT_FILLS = {
+    Light.DAY: "FFE45C",
+    Light.TWILIGHT: "9A86B8",
+    Light.MOONLIGHT: "CFE6F7",
+    Light.NIGHT: "141414",
+}
+ALIGN = {"start": PP_ALIGN.LEFT, "middle": PP_ALIGN.CENTER, "end": PP_ALIGN.RIGHT}
+ARROWS = "↓↙←↖↑↗→↘"  # the way the wind blows, for wind from N, NE, E and so on
+GRID_STYLE = "{5940675A-B579-460E-94D1-54222C63F5DA}"  # "No Style, Table Grid"
+NAME_WIDTH = 1.25
+TABLE_TOP, HEADER_HEIGHT = 0.82, 0.26
+PICTURE_HEIGHT = 0.34
+PICTURE_ROOM = 0.4
+NOTES_HEIGHT = 0.95
+NAME_SIZE = 9  # points
+PICTURES = Path(__file__).parent.parent / "web" / "pictures"  # from scripts/
+
+
+def make_slides(light: LightChart, weather: WeatherChart | None) -> bytes:
+    deck = Presentation()
+    deck.slide_width, deck.slide_height = Inches(WIDE), Inches(HIGH)
+    if weather is not None:
+        _weather_slide(_add_slide(deck, weather.heading), weather)
+    _light_slide(_add_slide(deck, light.heading), light)
+    file = BytesIO()
+    deck.save(file)
+    return file.getvalue()
+
+
+def _add_slide(deck: Any, heading: Heading) -> Any:
+    slide = deck.slides.add_slide(deck.slide_layouts[5])  # title only
+    title = slide.shapes.title
+    title.left, title.top = Inches(EDGE), Inches(0.15)
+    title.width, title.height = Inches(WIDE - 2 * EDGE), Inches(0.4)
+    _write(title.text_frame, heading.title, 20, bold=True)
+    text = f"{heading.place}. All times are local: {heading.zone}."
+    if heading.issued:
+        text += f" Forecast issued {heading.issued}."
+    _text(slide, EDGE, 0.52, WIDE - 2 * EDGE, 0.25, text, 11)
+    return slide
+
+
+def _write(
+    frame: Any,
+    text: str,
+    size: float,
+    *,
+    bold: bool = False,
+    color: RGBColor = BLACK,
+    align: PP_ALIGN = PP_ALIGN.LEFT,
+) -> None:
+    """Fill a frame with lines of text, without the default padding."""
+    frame.word_wrap = True
+    frame.margin_left = frame.margin_right = Inches(0.03)
+    frame.margin_top = frame.margin_bottom = Inches(0.01)
+    frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+    frame.text = text
+    for paragraph in frame.paragraphs:
+        paragraph.alignment = align
+        for run in paragraph.runs:
+            run.font.size, run.font.bold = Pt(size), bold
+            run.font.color.rgb = color
+
+
+def _text(
+    slide: Any, x: float, y: float, w: float, h: float, text: str, size: float, **style
+) -> None:
+    box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    _write(box.text_frame, text, size, **style)
+
+
+def _fill(fill: Any, color: str | None) -> None:
+    """A solid color, or stripes for no data."""
+    if color is not None:
+        fill.solid()
+        fill.fore_color.rgb = RGBColor.from_string(color)
+        return
+    fill.patterned()
+    fill.pattern = MSO_PATTERN.WIDE_UPWARD_DIAGONAL
+    fill.fore_color.rgb = RGBColor(0xC4, 0xC4, 0xC4)
+    fill.back_color.rgb = WHITE
+
+
+def _box(slide: Any, x: float, y: float, w: float, h: float, color: str | None) -> None:
+    box = slide.shapes.add_shape(
+        MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h)
+    )
+    _fill(box.fill, color)
+    box.line.color.rgb = RGBColor(0x76, 0x76, 0x76)
+    box.line.width = Pt(0.5)
+    box.shadow.inherit = False
+
+
+def _key(slide: Any, y: float, entries: list[tuple[str | None, str]]) -> None:
+    for n, (color, name) in enumerate(entries):
+        x = EDGE + n * 1.6
+        _box(slide, x, y + 0.03, 0.28, 0.16, color)
+        _text(slide, x + 0.32, y, 1.25, 0.22, name, 10)
+
+
+# Weather slide
+
+
+def _weather_slide(slide: Any, chart: WeatherChart) -> None:
+    columns = 1 + 2 * len(chart.dates)
+    shape = slide.shapes.add_table(
+        len(chart.rows) + 2,
+        columns,
+        Inches(EDGE),
+        Inches(TABLE_TOP),
+        Inches(WIDE - 2 * EDGE),
+        Inches(5.4),
+    )
+    table = shape.table
+    style = shape._element.graphic.graphicData.tbl.tblPr
+    style.find("{*}tableStyleId").text = GRID_STYLE
+    table.first_row = table.horz_banding = False
+    width = (WIDE - 2 * EDGE - NAME_WIDTH) / (columns - 1)
+    for n, column in enumerate(table.columns):
+        column.width = Inches(width if n else NAME_WIDTH)
+
+    size, heights = _fitted(chart, width)
+    _name(table.cell(0, 0), "Date")
+    _name(table.cell(1, 0), "Period")
+    for n, date in enumerate(chart.dates):
+        _header(_merged(table, 0, 1 + 2 * n, 2), date, 10)
+        for half, period in enumerate(chart.periods):
+            _header(table.cell(1, 1 + 2 * n + half), period, 8.5)
+    for r, row in enumerate(chart.rows, start=2):
+        _name(table.cell(r, 0), row.name)
+        c = 1
+        for cell in row.cells:
+            _cell(_merged(table, r, c, cell.span), cell, size)
+            if cell.picture:
+                # Only used in the first row, whose place does not depend on others.
+                x = EDGE + NAME_WIDTH + (c - 0.5) * width
+                _picture(slide, cell.picture, x, TABLE_TOP + 2 * HEADER_HEIGHT + 0.02)
+            c += cell.span
+    for table_row, height in zip(table.rows, heights, strict=True):
+        table_row.height = Inches(height)
+
+    shape.height = Inches(sum(heights))
+
+    below = TABLE_TOP + sum(heights) + 0.06
+    colors = [(LEVEL_FILLS.get(level), name) for level, name in LEVEL_KEY.items()]
+    _key(slide, below, colors)
+    _text(
+        slide,
+        EDGE,
+        below + 0.24,
+        WIDE - 2 * EDGE,
+        NOTES_HEIGHT,
+        "\n".join(chart.notes),
+        7,
+    )
+
+
+def _fitted(chart: WeatherChart, width: float) -> tuple[float, list[float]]:
+    """The largest text size at which the table fits, and the row heights."""
+    space = HIGH - TABLE_TOP - NOTES_HEIGHT - 0.35
+    size = 9.0
+    while True:
+        heights = [HEADER_HEIGHT, HEADER_HEIGHT]
+        for row in chart.rows:
+            lines = max(_line_count(c, width * c.span, size) for c in row.cells)
+            picture = PICTURE_ROOM if any(c.picture for c in row.cells) else 0
+            text = max(lines * size, NAME_SIZE) * 1.2 / 72
+            heights.append(0.05 + text + picture)
+        if sum(heights) <= space or size <= 6:
+            return size, heights
+        size -= 0.5
+
+
+def _merged(table: Any, row: int, column: int, span: int) -> Any:
+    cell = table.cell(row, column)
+    if span > 1:
+        cell.merge(table.cell(row, column + span - 1))
+    return cell
+
+
+def _name(cell: Any, text: str) -> None:
+    _write(cell.text_frame, text, NAME_SIZE, bold=True)
+    cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+    _margins(cell)
+    _fill(cell.fill, SHADE)
+
+
+def _header(cell: Any, text: str, size: float) -> None:
+    _write(cell.text_frame, text, size, bold=True, align=PP_ALIGN.CENTER)
+    cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+    _margins(cell)
+    _fill(cell.fill, SHADE)
+
+
+def _margins(cell: Any) -> None:
+    cell.margin_left = cell.margin_right = Inches(0.04)
+    cell.margin_top = cell.margin_bottom = Inches(0.02)
+
+
+def _cell_lines(cell: Cell) -> list[str]:
+    lines = list(cell.lines)
+    if cell.wind_from is not None:
+        lines[0] = f"{ARROWS[round(cell.wind_from / 45) % 8]} {lines[0]}"
+    return [*lines, *cell.small]
+
+
+def _cell(target: Any, cell: Cell, size: float) -> None:
+    color = WHITE if cell.level == Level.RED else BLACK
+    lines = _cell_lines(cell)
+    text = "\n".join(["\u00a0", *lines] if cell.picture else lines)
+    rated = cell.level is not None
+    _write(
+        target.text_frame, text, size, bold=rated, color=color, align=PP_ALIGN.CENTER
+    )
+    if cell.picture:
+        # A tall blank line keeps room for it, whatever the row's height becomes.
+        blank = target.text_frame.paragraphs[0]
+        blank.runs[0].font.size = Pt(PICTURE_ROOM * 72 / 1.2)
+    small = target.text_frame.paragraphs[-len(cell.small) :] if cell.small else ()
+    for paragraph in small:
+        for run in paragraph.runs:
+            run.font.size, run.font.bold = Pt(size - 1), False
+    target.vertical_anchor = MSO_ANCHOR.TOP if cell.picture else MSO_ANCHOR.MIDDLE
+    _margins(target)
+    if cell.level is not None:
+        _fill(target.fill, LEVEL_FILLS.get(cell.level))
+
+
+def _line_count(cell: Cell, width: float, size: float) -> int:
+    """Roughly how many lines the text will wrap to."""
+    fits = max(int((width - 0.08) * 72 / (size * 0.5)), 1)
+    return sum(-(-len(line) // fits) or 1 for line in _cell_lines(cell))
+
+
+def _picture(slide: Any, name: str, x: float, top: float) -> None:
+    """A weather picture centred on x."""
+    width = PICTURE_HEIGHT * 48 / 34
+    place = (Inches(n) for n in (x - width / 2, top, width, PICTURE_HEIGHT))
+    slide.shapes.add_picture(str(PICTURES / f"{name}.png"), *place).name = name
+
+
+# Light slide
+
+
+def _light_slide(slide: Any, chart: LightChart) -> None:
+    across = (WIDE - 2 * EDGE) / DRAWING_WIDTH  # inches for each unit of the drawing
+    row_height = min(5.7 / len(chart.rows), 1.12)
+    for n, row in enumerate(chart.rows):
+        _night(slide, row, 0.85 + n * row_height, across, row_height / ROW_HEIGHT)
+    below = 0.85 + len(chart.rows) * row_height + 0.05
+    colors = [(LIGHT_FILLS.get(light), name) for light, name in LIGHT_KEY.items()]
+    _key(slide, below, colors)
+    _text(slide, EDGE, below + 0.24, WIDE - 2 * EDGE, 0.4, "\n".join(chart.notes), 9)
+
+
+def _night(slide: Any, row: NightRow, top: float, across: float, down: float) -> None:
+    bar_top = top + BAR_TOP * down
+    for bar in row.bars:
+        x, width = EDGE + bar.x * across, bar.width * across
+        _box(slide, x, bar_top, width, BAR_HEIGHT * down, LIGHT_FILLS.get(bar.light))
+    for tick in row.ticks:
+        x = Inches(EDGE + tick * across)
+        line = slide.shapes.add_connector(
+            MSO_CONNECTOR.STRAIGHT,
+            x,
+            Inches(bar_top - 4 * down),
+            x,
+            Inches(bar_top),
+        )
+        line.line.color.rgb = RGBColor(0x76, 0x76, 0x76)
+        line.line.width = Pt(0.75)
+    _moon(slide, row, EDGE + MOON_X * across, top + MOON_Y * down, down)
+    size = min(10, 14 * down * 72 / 1.25)
+    height = size * 1.25 / 72
+    for label in row.labels:
+        width = len(label.text) * size * 0.65 / 72 + 0.08
+        x = EDGE + label.x * across
+        x -= {"start": 0, "middle": width / 2, "end": width}[label.anchor]
+        # A label's y is its baseline, which is about 4 units below its middle.
+        y = top + (label.y - 4) * down - height / 2
+        _text(
+            slide,
+            x,
+            y,
+            width,
+            height,
+            label.text,
+            size,
+            bold=label.bold,
+            color=WHITE if label.color == "white" else BLACK,
+            align=ALIGN[label.anchor],
+        )
+
+
+def _moon(slide: Any, row: NightRow, x: float, y: float, scale: float) -> None:
+    pixels = 12  # for each unit of the drawing
+    middle = (MOON_RADIUS + 1) * pixels
+    image = Image.new("RGBA", (2 * middle, 2 * middle))
+    draw = ImageDraw.Draw(image)
+    edge = MOON_RADIUS * pixels
+    draw.circle((middle, middle), edge, "#444444", "#767676", width=pixels // 2)
+    draw.polygon(
+        [(middle + a * pixels, middle + b * pixels) for a, b in row.moon], "#ffffff"
+    )
+    draw.circle((middle, middle), edge, None, "#767676", width=pixels // 2)
+    file = BytesIO()
+    image.resize((middle, middle), Image.Resampling.LANCZOS).save(file, "PNG")
+    size = 2 * (MOON_RADIUS + 1) * scale
+    place = (Inches(n) for n in (x - size / 2, y - size / 2, size, size))
+    slide.shapes.add_picture(file, *place).name = row.moon_name

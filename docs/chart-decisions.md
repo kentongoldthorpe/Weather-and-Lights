@@ -49,6 +49,9 @@ were at UTC+2 on those dates. Read as local time, **every event is an hour early
 | BMNT (28 Sep) | 0418 | 0518 |
 | Sunrise (28 Sep) | 0532 | 0632 |
 
+The moon is drawn for around midnight, as seen from that hemisphere, but upright. Its
+tilt in the sky is not shown.
+
 We kept the noon to noon layout, which shows each night in one piece, and added moonrise
 and moonset times.
 
@@ -80,12 +83,61 @@ forecast.
 - **ND is striped gray**, not another color, which could be taken for another level.
 - **Known bad beats unknown.** If wind is red and ceiling is missing, the block is red.
 - **Unknown beats good.** If wind is green and ceiling is missing, the block is ND. If it
-  is amber, it stays amber with a question mark, because it could be worse.
+  is amber, it stays amber and says what was missing, such as "no C/V data",
+  because it could be worse.
 - **Hours that have passed are left out.** The forecast drops them, so today's first
-  block may be rated for only part of the period. It then says so, such as "from 10".
+  block may be rated for only part of the period. It then says so, such as "10–12 only".
+- **The picture** is of the worst weather with at least a 25 percent chance, or else of
+  the sky. The words under it include slighter chances. The manual puts two pictures in
+  one box with a diagonal line; ours has one box for each half day.
 - **Some things are never in the forecast**: turbulence and icing. These, and density
   altitude, are listed under the chart as not assessed. Otherwise every aviation block
   would be ND.
+
+## Thermal crossover estimate
+
+Crossover is when a target and its background are the same temperature, so an infrared
+sensor sees little difference between them. No forecast we found includes it. The
+**Crossover (est.)** row is our own calculation, not doctrine, and not a replacement for
+the tactical decision aids your weather team has.
+
+**How it is calculated.** Every two minutes we add up the heat each surface gains and
+loses, and so work out its temperature:
+
+- **Sunlight**, from the sun's height (Haurwitz), reduced for cloud (Kasten and Czeplak).
+- **Heat from the sky**, from air temperature and humidity (Brutsaert), raised for cloud.
+- **Heat the surface gives off**, from its own temperature.
+- **Heat to or from the air**, from air temperature and wind (McAdams).
+- **For soil only**, heat moving to and from the ground below, and drying of damp soil.
+
+We do this for four pairs: 6 mm and 20 mm steel, each against dry and damp soil. The
+window runs from the earliest to the latest crossover of the four, rounded outwards to
+the half hour. **It is not how long a crossover lasts**; each target has its own moment
+in it. "Or none" means at least one pair never crosses. ND means the forecast does not
+cover that time, and an asterisk means it covers only part of it.
+
+**What it leaves out.** Heat from engines, tracks, people or crews; vegetation, snow
+cover, pavement and water; rain and wet surfaces (days with likely rain or snow say "wet,
+so unreliable"); shade, slope and which side of a target you see. The properties of the
+steel and soil are typical values we chose, in `core/thermal.py`.
+
+**How well it does.** We found one set of field images to compare with:
+[Beijing, 15 March 2016](https://www.mdpi.com/1424-8220/17/1/56), a sunny day, with
+steel and galvanized sheets against a concrete road. The study's sample images with
+almost no contrast are from 0650 and 1805. Ours, for 1 to 2 mm steel on concrete with
+weather we assumed, are about 0700 to 0710 and 1710 to 1720. So the morning was close and
+the evening was up to an hour early. That is one day, and not soil or a vehicle. **Compare
+it with what your own sensors see before relying on it.**
+
+**Where the sun does not rise**, it is shown as ND.
+
+## PowerPoint
+
+- **Slides are made of tables and shapes**, not pictures, so that a cell can be
+  corrected or restyled for a brief.
+- **The weather pictures and moons are images** with transparent backgrounds.
+- **They have the same content as the page**, because both are made from the same data.
+- **A slide does not update.** The time the forecast was issued is under its title.
 
 ## Known limits
 

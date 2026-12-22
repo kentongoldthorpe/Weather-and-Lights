@@ -42,6 +42,7 @@ class Night:
     spans: list[Span]
     events: dict[str, dt.datetime]
     moon_illum_pct: int  # around midnight
+    moon_waxing: bool
 
 
 def nights(rows: list[LightDay], zone: ZoneInfo) -> list[Night]:
@@ -75,6 +76,7 @@ def _night(rows: list[LightDay], index: int, zone: ZoneInfo) -> Night:
         events={name: when for when, name in inside},
         # Rows are for noon, so the middle of the night is halfway between two.
         moon_illum_pct=round((evening.moon_illum_pct + morning.moon_illum_pct) / 2),
+        moon_waxing=morning.moon_illum_pct >= evening.moon_illum_pct,
     )
 
 

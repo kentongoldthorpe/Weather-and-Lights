@@ -1,0 +1,57 @@
+<section class="chart weather">
+  {% include "pictures.html" %}
+  {% include "heading.html" %}
+  <div class="wide">
+    <table>
+      <thead>
+        <tr>
+          <th class="name" scope="row">Date</th>
+          {% for date in chart.dates %}
+          <th class="day" colspan="2" scope="colgroup">{{ date }}</th>
+          {% endfor %}
+        </tr>
+        <tr>
+          <th class="name" scope="row">Period</th>
+          {% for date in chart.dates %}
+          <th class="day" scope="col">{{ chart.periods[0] }}</th>
+          <th scope="col">{{ chart.periods[1] }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in chart.rows %}
+        <tr>
+          <th class="name" scope="row">{{ row.name }}</th>
+          {% for cell in row.cells %}
+          <td class="{{ cell.level or '' }}{% if cell.span == 2 or loop.index0 is even %} day{% endif %}"
+              {%- if cell.span > 1 %} colspan="{{ cell.span }}"{% endif %}>
+            {% if cell.wind_from is not none %}
+            <svg class="wind" viewBox="-9 -9 18 18" aria-hidden="true">
+              <path d="M0 -8V7M-4 2L0 7L4 2" transform="rotate({{ cell.wind_from }})"/>
+            </svg>
+            {% endif %}
+            {% if cell.picture %}
+            <svg class="picture" viewBox="0 0 48 34" aria-hidden="true"><use href="#{{ cell.picture }}"/></svg>
+            {% endif %}
+            {% for line in cell.lines %}
+            <div>{{ line }}</div>
+            {% endfor %}
+            {% for line in cell.small %}
+            <small>{{ line }}</small>
+            {% endfor %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="key">
+    {% for level, name in level_key.items() %}
+    <span><b class="{{ level }}">{{ level_letters[level] }}</b>{{ name }}</span>
+    {% endfor %}
+  </div>
+  {% for note in chart.notes %}
+  <p class="note">{{ note }}</p>
+  {% endfor %}
+</section>

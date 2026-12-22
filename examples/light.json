@@ -3,26 +3,50 @@
     "date": "2026-12-20",
     "lat": 43.6135,
     "lon": -116.2035,
-    "source": "calculated",
     "bmnt": "2026-12-20T14:07:00Z",
+    "bmct": "2026-12-20T14:42:00Z",
     "sunrise": "2026-12-20T15:15:00Z",
     "sunset": "2026-12-21T00:11:00Z",
+    "eect": "2026-12-21T00:43:00Z",
     "eent": "2026-12-21T01:19:00Z",
     "moonrise": null,
     "moonset": "2026-12-20T12:12:00Z",
-    "moon_illum_pct": 84 
+    "moon_illum_pct": 84,
+    "sources": {
+      "bmnt": "calculated",
+      "bmct": "calculated",
+      "sunrise": "calculated",
+      "sunset": "calculated",
+      "eect": "calculated",
+      "eent": "calculated",
+      "moonrise": "calculated",
+      "moonset": "calculated",
+      "moon_illum_pct": "calculated"
+    }
   },
   {
     "date": "2026-12-21",
     "lat": 43.6135,
     "lon": -116.2035,
-    "source": "calculated",
     "bmnt": "2026-12-21T14:27:00Z",
+    "bmct": "2026-12-21T14:52:00Z",
     "sunrise": "2026-12-21T15:25:00Z",
     "sunset": "2026-12-22T00:21:00Z",
+    "eect": "2026-12-22T00:53:00Z",
     "eent": "2026-12-22T01:29:00Z",
     "moonrise": "2026-12-21T22:40:00Z",
     "moonset": "2026-12-21T12:22:00Z",
-    "moon_illum_pct": 88 
+    "moon_illum_pct": 88,
+    "sources": {
+      "bmnt": "calculated",
+      "bmct": "calculated",
+      "sunrise": "calculated",
+      "sunset": "calculated",
+      "eect": "calculated",
+      "eent": "calculated",
+      "moonrise": "calculated",
+      "moonset": "calculated",
+      "moon_illum_pct": "calculated"
+    }
   }
 ]

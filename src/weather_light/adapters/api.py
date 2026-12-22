@@ -1,17 +1,22 @@
 import datetime as dt
+from functools import cache
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Query
 
 from weather_light.adapters.astral_light import AstralLightSource
+from weather_light.adapters.usno_light import UsnoLightSource
+from weather_light.core.combined import CombinedLightSource
 from weather_light.core.models import LightDay
 from weather_light.core.ports import LightSource
 
 app = FastAPI(title="Weather and Light")
 
 
+@cache  # one instance, so that Naval Observatory answers are reused
 def light_source() -> LightSource:
-    return AstralLightSource()
+    """The Naval Observatory first, then calculated values for whatever is missing."""
+    return CombinedLightSource([UsnoLightSource(), AstralLightSource()])
 
 
 @app.get("/light")

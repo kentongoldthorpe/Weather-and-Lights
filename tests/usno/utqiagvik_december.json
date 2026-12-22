@@ -1,0 +1,59 @@
+{
+  "apiversion": "4.0.1", 
+  "geometry": {
+    "coordinates": [
+      -156.79, 
+      71.29
+    ], 
+    "type": "Point"
+  }, 
+  "properties": {
+    "data": {
+      "closestphase": {
+        "day": 23, 
+        "month": 12, 
+        "phase": "Full Moon", 
+        "time": "16:28", 
+        "year": 2026
+      }, 
+      "curphase": "Waxing Gibbous", 
+      "day": 21, 
+      "day_of_week": "Monday", 
+      "fracillum": "93%", 
+      "isdst": false, 
+      "label": null, 
+      "month": 12, 
+      "moondata": [
+        {
+          "phen": "Object continuously above the Horizon", 
+          "time": null
+        }, 
+        {
+          "phen": "Lower Transit", 
+          "time": "11:06"
+        }, 
+        {
+          "phen": "Upper Transit", 
+          "time": "23:38"
+        }
+      ], 
+      "sundata": [
+        {
+          "phen": "Object continuously below the Horizon", 
+          "time": null
+        }, 
+        {
+          "phen": "Begin Civil Twilight", 
+          "time": "11:56"
+        }, 
+        {
+          "phen": "End Civil Twilight", 
+          "time": "14:55"
+        }
+      ], 
+      "tz": -9.0, 
+      "year": 2026
+    }
+  }, 
+  "type": "Feature"
+}

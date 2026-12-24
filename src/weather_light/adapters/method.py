@@ -1,7 +1,8 @@
 """The formulas and works cited, for both the web page and PowerPoint.
 
-The formulas are the ones in core/thermal.py and adapters/astral_light.py. Change them
-together. docs/formula-sources.md says where in each work a formula is.
+The formulas are the ones in core/thermal.py, core/feels_like.py and
+adapters/astral_light.py. Change them together. docs/formula-sources.md says where in
+each work a formula is.
 """
 
 from dataclasses import dataclass
@@ -65,6 +66,12 @@ FORMULAS = (
         "(1 − cos ψ) / 2,  cos ψ = sin δ sin δₘ + cos δ cos δₘ cos(α − αₘ)",
         (19,),
     ),
+    Formula(
+        "Wind chill, °F",
+        "35.74 + 0.6215 t − 35.75 u^0.16 + 0.4275 t u^0.16",
+        (20,),
+    ),
+    Formula("Heat index, °F", "Rothfusz regression on t and humidity", (21,)),
 )
 
 SYMBOLS = (
@@ -74,7 +81,9 @@ SYMBOLS = (
     "c cloud cover, 0 to 1; RH humidity, 0 to 1; Tₐ air and T "
     "surface temperature, K (t is in °C); e vapor pressure, kPa; v wind, m/s; "
     "σ = 5.67 × 10⁻⁸ W/m²K⁴; a sunlight absorbed; ε heat emitted; w wetness; "
-    "C heat capacity; d thickness; k conductivity; z depth."
+    "C heat capacity; d thickness; k conductivity; z depth. Wind chill and "
+    "heat index, with t in °F and u in mph, are only for typed, edited or half-day "
+    "values. Otherwise they come with the forecast."
 )
 
 
@@ -216,5 +225,15 @@ WORKS = (
         "Astronomical Ephemerides: Phases of the Moon",
         "University of Coimbra. Astronomical Ephemerides: Phases of the Moon.",
         "http://www.mat.uc.pt/~efemast/help/en/lua_fas.htm",
+    ),
+    Work(
+        "Wind Chill Chart",
+        "National Weather Service. Wind Chill Chart.",
+        "https://www.weather.gov/safety/cold-wind-chill-chart",
+    ),
+    Work(
+        "The Heat Index Equation",
+        "NOAA Weather Prediction Center. The Heat Index Equation.",
+        "https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml",
     ),
 )

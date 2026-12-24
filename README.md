@@ -15,6 +15,18 @@ Light data is worldwide, from the US Naval Observatory, with calculated values f
 it does not supply or when it is down. Weather is from the National Weather Service and
 covers the United States only.
 
+## Use your own weather
+
+- **Type in weather** starts an empty chart for any place in the world.
+- **Open file** reads a half-day or hourly CSV file, from this app or COA Builder.
+- **Edit values**, under the weather chart, changes a forecast. The page asks first,
+  because your edits then replace the original. Each one is marked with what it was, and
+  the original is kept.
+- **Half-day CSV** and **Light CSV** save files that COA Builder opens offline.
+
+[docs/exchange-format.md](docs/exchange-format.md) describes the files. The server does not
+keep files or edits: the open page holds them, so save a file before closing it.
+
 ## Before planning with it
 
 The effects ratings are based on example thresholds with corrections of our own.

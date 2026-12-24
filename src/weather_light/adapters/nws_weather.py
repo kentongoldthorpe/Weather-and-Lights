@@ -1,6 +1,5 @@
 import datetime as dt
 import re
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -9,12 +8,9 @@ import httpx
 
 from weather_light.adapters.circuit_breaker import CircuitBreaker
 from weather_light.adapters.expiring_cache import ExpiringCache
-from weather_light.core.models import (
-    WeatherDay,
-    WeatherHour,
-    WeatherItem,
-    WeatherPeriod,
-)
+from weather_light.core.feels_like import NO_HEAT_INDEX_BELOW, NO_WIND_CHILL_ABOVE
+from weather_light.core.half_days import day_times, summarize_day
+from weather_light.core.models import WeatherDay, WeatherHour, WeatherItem
 from weather_light.core.ports import OutsideCoverageError, WeatherSourceError
 
 URL = "https://api.weather.gov"
@@ -23,8 +19,7 @@ TIMEOUT = 10  # seconds
 FORECAST_SECONDS = 30 * 60  # new forecasts come out about hourly
 GRID_SECONDS = 24 * 60 * 60  # which grid square a place is in rarely changes
 HOUR = dt.timedelta(hours=1)
-NO_HEAT_INDEX_BELOW = 26  # degrees C; the service gives none when it is cooler
-NO_WIND_CHILL_ABOVE = 10  # degrees C; the service gives none when it is warmer
+AMOUNTS = {"precip_mm", "snow_mm"}
 
 # Our fields, the service's names for them, and the units we rely on.
 LAYERS = {
@@ -92,21 +87,22 @@ class NwsWeatherSource:
     ) -> list[WeatherDay]:
         zone = ZoneInfo(time_zone)
         forecast = self._get_forecast(lat, lon)
-        return [
-            _weather_day(forecast, lat, lon, zone, start + dt.timedelta(days=offset))
-            for offset in range(days)
-        ]
+        found = []
+        for day in (start + dt.timedelta(days=offset) for offset in range(days)):
+            midnight, _, next_midnight = day_times(day, zone)
+            hours = _weather_hours(forecast, midnight, next_midnight)
+            high = _published_high(forecast, midnight, next_midnight)
+            found.append(
+                summarize_day(day, lat, lon, zone, hours, forecast.issued, high)
+            )
+        return found
 
     def get_hours(
         self, lat: float, lon: float, time_zone: str, day: dt.date
     ) -> list[WeatherHour]:
         forecast = self._get_forecast(lat, lon)
-        hour, end = _day_limits(day, ZoneInfo(time_zone))
-        hours = []
-        while hour < end:
-            hours.append(_weather_hour(forecast, hour))
-            hour += HOUR
-        return hours
+        midnight, _, next_midnight = day_times(day, ZoneInfo(time_zone))
+        return _weather_hours(forecast, midnight, next_midnight)
 
     def _get_forecast(self, lat: float, lon: float) -> Forecast:
         place = (round(lat, 4), round(lon, 4))  # as precise as the service accepts
@@ -187,21 +183,23 @@ def _block(entry: dict[str, Any]) -> Block:
     return Block(start, start + length, entry["value"])
 
 
-def _day_limits(day: dt.date, zone: ZoneInfo) -> tuple[dt.datetime, dt.datetime]:
-    """Local midnight at both ends of a date, in UTC."""
-    dates = (day, day + dt.timedelta(days=1))
-    start, end = (
-        dt.datetime.combine(date, dt.time.min, zone).astimezone(dt.UTC)
-        for date in dates
-    )
-    return start, end
+def _weather_hours(
+    forecast: Forecast, start: dt.datetime, end: dt.datetime
+) -> list[WeatherHour]:
+    count = round((end - start) / HOUR)
+    return [_weather_hour(forecast, start + n * HOUR) for n in range(count)]
 
 
 def _weather_hour(forecast: Forecast, hour: dt.datetime) -> WeatherHour:
     values = {}
     for field in WeatherHour.model_fields.keys() & LAYERS.keys():
         for block in forecast.layers[field]:
-            if block.start <= hour < block.end:
+            if field in AMOUNTS:
+                # Amounts are for a whole block, so take the share in this hour.
+                share = block.hours_within(hour, hour + HOUR) / block.hours
+                if share:
+                    values[field] = values.get(field, 0) + block.value * share
+            elif block.start <= hour < block.end:
                 values[field] = block.value
     if "temperature_c" in values:
         temperature = values["temperature_c"]
@@ -217,128 +215,19 @@ def _weather_hour(forecast: Forecast, hour: dt.datetime) -> WeatherHour:
     return WeatherHour(start=hour, **values, sources=sources)
 
 
-def _weather_day(
-    forecast: Forecast, lat: float, lon: float, zone: ZoneInfo, day: dt.date
-) -> WeatherDay:
-    midnight, next_midnight = _day_limits(day, zone)
-    noon = dt.datetime.combine(day, dt.time(12), zone).astimezone(dt.UTC)
-    summary = _Summary(forecast, midnight, next_midnight)
-
-    def high(hourly: list[Block]) -> float:
-        # The peak can fall between the hourly values, so include the published daytime
-        # high. The published low is for a night, which is part of two dates.
-        daytime = [
-            block
-            for block in forecast.layers["daytime_high_c"]
-            if midnight <= block.start and block.end <= next_midnight
-        ]
-        return _highest(hourly + daytime)
-
-    return WeatherDay(
-        date=day,
-        lat=lat,
-        lon=lon,
-        issued=forecast.issued,
-        high_c=summary.get("high_c", high, layer="temperature_c", digits=1),
-        low_c=summary.get("low_c", _lowest, layer="temperature_c", digits=1),
-        morning=_weather_period(forecast, midnight, noon),
-        evening=_weather_period(forecast, noon, next_midnight),
-        sources=summary.sources,
-        partial=summary.partial,
-    )
-
-
-def _weather_period(
+def _published_high(
     forecast: Forecast, start: dt.datetime, end: dt.datetime
-) -> WeatherPeriod:
-    summary = _Summary(forecast, start, end)
-
-    def wind_direction(directions: list[Block]) -> float | None:
-        winds = summary.blocks("wind_kph")
-        if not winds:
-            return None
-        strongest = max(winds, key=lambda block: block.value)
-        when = max(strongest.start, start)
-        return next((b.value for b in directions if b.start <= when < b.end), None)
-
-    def total(blocks: list[Block]) -> float:
-        # Amounts are for a whole block, so take the share that is in this period.
-        return sum(b.value * b.hours_within(start, end) / b.hours for b in blocks)
-
-    def average(blocks: list[Block]) -> float:
-        hours = [block.hours_within(start, end) for block in blocks]
-        values = [block.value for block in blocks]
-        return sum(v * h for v, h in zip(values, hours, strict=True)) / sum(hours)
-
-    return WeatherPeriod(
-        start=start,
-        end=end,
-        weather=summary.get("weather", _descriptions),
-        sky_cover_pct=summary.get("sky_cover_pct", average),
-        ceiling_m=summary.get("ceiling_m", _lowest_ceiling),
-        visibility_m=summary.get("visibility_m", _lowest),
-        wind_kph=summary.get("wind_kph", _highest),
-        wind_direction_deg=summary.get("wind_direction_deg", wind_direction),
-        gust_kph=summary.get("gust_kph", _highest),
-        precip_chance_pct=summary.get("precip_chance_pct", _highest),
-        precip_mm=summary.get("precip_mm", total, digits=1),
-        snow_mm=summary.get("snow_mm", total, digits=1),
-        humidity_pct=summary.get("humidity_pct", average),
-        sources=summary.sources,
-        partial=summary.partial,
-    )
-
-
-class _Summary:
-    """Reduces forecast blocks to one value per field, noting what was covered."""
-
-    def __init__(self, forecast: Forecast, start: dt.datetime, end: dt.datetime):
-        self.forecast, self.start, self.end = forecast, start, end
-        self.sources: dict[str, str] = {}
-        self.partial: list[str] = []
-
-    def blocks(self, layer: str) -> list[Block]:
-        return [
-            block
-            for block in self.forecast.layers[layer]
-            if block.hours_within(self.start, self.end) > 0
-        ]
-
-    def get(
-        self,
-        field: str,
-        reduce: Callable[[list[Block]], Any],
-        layer: str | None = None,
-        digits: int | None = None,
-    ) -> Any:
-        blocks = self.blocks(layer or field)
-        if not blocks:
-            return None
-        self.sources[field] = "nws"
-        covered = sum(block.hours_within(self.start, self.end) for block in blocks)
-        if covered < (self.end - self.start) / HOUR:
-            self.partial.append(field)
-        value = reduce(blocks)
-        return round(value, digits) if isinstance(value, int | float) else value
-
-
-def _highest(blocks: list[Block]) -> float:
-    return max(block.value for block in blocks)
-
-
-def _lowest(blocks: list[Block]) -> float:
-    return min(block.value for block in blocks)
+) -> float | None:
+    # The published low is for a night, which is part of two dates, so it is not used.
+    blocks = forecast.layers["daytime_high_c"]
+    found = [b.value for b in blocks if start <= b.start and b.end <= end]
+    return max(found, default=None)
 
 
 def _ceiling(value: float) -> float | None:
     # The service gives -30.48 m (-100 ft) in hours without a ceiling. That is not in
     # its documentation, but it is only seen when less than most of the sky is covered.
     return value if value >= 0 else None
-
-
-def _lowest_ceiling(blocks: list[Block]) -> float | None:
-    ceilings = (_ceiling(block.value) for block in blocks)
-    return min((c for c in ceilings if c is not None), default=None)
 
 
 def _weather_items(value: list[dict[str, Any]]) -> list[WeatherItem]:
@@ -351,13 +240,3 @@ def _weather_items(value: list[dict[str, Any]]) -> list[WeatherItem]:
         for item in value
         if item["weather"] is not None
     ]
-
-
-def _descriptions(blocks: list[Block]) -> list[str]:
-    """Each kind of weather once, in the order they come. Empty if there is none."""
-    found = []
-    for block in blocks:
-        for item in _weather_items(block.value):
-            if item.text not in found:
-                found.append(item.text)
-    return found

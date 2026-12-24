@@ -13,7 +13,7 @@
   <form action="/" method="get">
     <header>
       <h1>Weather and light</h1>
-      <p class="hint">South and west are negative. Weather covers the United States only.</p>
+      <p class="hint">South and west are negative. Forecasts cover the United States only.</p>
       <label class="theme"><input type="checkbox" id="light-page"> Light page</label>
     </header>
     <div class="fields">
@@ -42,7 +42,14 @@
     </div>
     <div class="buttons">
       <button>Show charts</button>
+      {% if not (charts and charts.weather) %}
       <button class="second" formaction="/slides">Download PowerPoint</button>
+      {% endif %}
+      <button class="second" formaction="/type" formmethod="post">Type in weather</button>
+      <label class="file">Weather file (CSV)
+        <input name="file" type="file" accept=".csv,text/csv">
+      </label>
+      <button class="second" formaction="/open" formmethod="post" formenctype="multipart/form-data" formnovalidate>Open file</button>
     </div>
     <datalist id="time-zones">
       {% for name in time_zones %}
@@ -50,6 +57,9 @@
       {% endfor %}
     </datalist>
     <output id="progress"></output>
+    {% if page.message %}
+    <p class="message">{{ page.message }} "Show charts" gets a new forecast in its place.</p>
+    {% endif %}
     {% if errors %}
     <ul class="problem" role="alert">
       {% for error in errors %}
@@ -62,8 +72,9 @@
   {% if charts %}
   {% if charts.weather %}
   {% with chart = charts.weather %}{% include "weather.html" %}{% endwith %}
+  {% include "data.html" %}
   {% else %}
-  <p class="problem" role="alert">No weather chart. {{ charts.problem }}.</p>
+  <p class="problem" role="alert">No weather chart. {{ charts.problem }}. You can still type in weather or open a file.</p>
   {% endif %}
   {% with chart = charts.light %}{% include "light.html" %}{% endwith %}
   {% if charts.weather %}{% include "method.html" %}{% endif %}

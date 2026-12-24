@@ -14,8 +14,14 @@ from weather_light.core.effects import (
     Effect,
     Level,
     Thresholds,
-    rate_period,
     without_past,
+)
+from weather_light.core.half_days import (
+    EDITED,
+    TYPED,
+    has_hours,
+    hours_to_rate,
+    rate_half,
 )
 from weather_light.core.models import (
     LightDay,
@@ -48,6 +54,9 @@ SOURCE_NAMES = {
     "usno": "US Naval Observatory",
     "nws": "National Weather Service",
     "calculated": "calculated",
+    "file": "a file",
+    EDITED: "edited by hand",
+    TYPED: "typed in",
 }
 
 # The light chart is drawn in these units.
@@ -86,19 +95,24 @@ class Heading:
     place: str
     zone: str  # with the UTC offset, because the manual's chart leaves it out
     issued: str = ""
+    detail: str = ""  # which kind of values the chart is from
 
 
 def _heading(
-    title: str, place: Place, days: Sequence[dt.date], issued: str = ""
+    title: str,
+    place: Place,
+    days: Sequence[dt.date],
+    issued: str = "",
+    detail: str = "",
 ) -> Heading:
     offsets = {
         dt.datetime.combine(day, dt.time(12), place.zone).strftime("%z") for day in days
     }
     names = " / ".join(f"UTC{o[:3]}:{o[3:]}" for o in sorted(offsets))
-    return Heading(title, place.text, f"{place.time_zone} ({names})", issued)
+    return Heading(title, place.text, f"{place.time_zone} ({names})", issued, detail)
 
 
-def _sources(rows: Sequence[LightDay | WeatherDay]) -> str:
+def _sources(rows: Sequence[LightDay | WeatherDay | WeatherPeriod]) -> str:
     keys = dict.fromkeys(key for row in rows for key in row.sources.values())
     return ", ".join(SOURCE_NAMES.get(key, key) for key in keys)
 
@@ -358,6 +372,18 @@ class WeatherChart:
     periods: tuple[str, str] = ("0000–1200", "1200–2400")
 
 
+BY_HOUR = (
+    "Each block is rated by its worst hour. The hours shown are when it is at that "
+    "rating, and are left out more than 48 hours after the forecast was issued. "
+    "Severe weather that is only a slight chance is rated amber. "
+    '"10–12 only" means earlier hours have passed.'
+)
+BY_HALF_DAY = (
+    "There are no hours, so each block is rated by the worst values of its half day "
+    "together. It can be worse than a rating from hours, but not better."
+)
+
+
 def weather_chart(
     place: Place,
     days: list[WeatherDay],
@@ -365,9 +391,14 @@ def weather_chart(
     light: list[LightDay],
     thresholds: Thresholds,
     crossover: list[tuple[CrossoverDay, CrossoverDay]],
+    original: list[WeatherDay] | None = None,
 ) -> WeatherChart:
+    """`original` is the same days before any values were edited."""
     zone, issued = place.zone, days[0].issued
     halves = [half for day in days for half in (day.morning, day.evening)]
+    before = [h for day in original or days for h in (day.morning, day.evening)]
+    hourly = any(has_hours(day) for day in hours)
+    edited = any(EDITED in half.sources.values() for half in halves)
     inside = [
         [hour for hour in hours[n // 2] if half.start <= hour.start < half.end]
         for n, half in enumerate(halves)
@@ -376,15 +407,63 @@ def weather_chart(
         Row(
             "Weather",
             [
-                Cell([_weather_text(*pair)], picture=_picture(*pair))
-                for pair in zip(halves, inside, strict=True)
+                Cell(
+                    [_weather_text(half, forecast)],
+                    picture=_picture(half, forecast),
+                    small=_weather_marks(half, was, forecast),
+                )
+                for half, was, forecast in zip(halves, before, inside, strict=True)
             ],
         ),
-        Row("Wind", [Cell([_wind(h)], wind_from=_wind_direction(h)) for h in halves]),
-        Row("Visibility", [Cell([_visibility(half)]) for half in halves]),
-        Row("Ceiling", [Cell([_ceiling(half)]) for half in halves]),
-        Row("Precipitation", [Cell(_precipitation(half)) for half in halves]),
-        Row("Temperature", [Cell(_temperature(day), span=2) for day in days]),
+        Row(
+            "Wind",
+            [
+                Cell(
+                    [_wind(half)],
+                    wind_from=_wind_direction(half),
+                    small=_mark(half, was, WIND_FIELDS, _wind),
+                )
+                for half, was in zip(halves, before, strict=True)
+            ],
+        ),
+        Row(
+            "Visibility",
+            [
+                Cell(
+                    [_visibility(half)],
+                    small=_mark(half, was, ("visibility_m",), _visibility),
+                )
+                for half, was in zip(halves, before, strict=True)
+            ],
+        ),
+        Row(
+            "Ceiling",
+            [
+                Cell([_ceiling(half)], small=_mark(half, was, ("ceiling_m",), _ceiling))
+                for half, was in zip(halves, before, strict=True)
+            ],
+        ),
+        Row(
+            "Precipitation",
+            [
+                Cell(
+                    _precipitation(half),
+                    small=_mark(half, was, ("precip_mm",), _water),
+                )
+                for half, was in zip(halves, before, strict=True)
+            ],
+        ),
+        Row(
+            "Temperature",
+            [
+                Cell(
+                    _temperature(day),
+                    span=2,
+                    small=_mark(day, was, ("high_c", "low_c"), _high_and_low),
+                )
+                for day, was in zip(days, original or days, strict=True)
+            ],
+        ),
         Row("Sun", [Cell(_sun(row, zone), span=2) for row in light]),
         Row("Moon", [Cell(_moon(row, zone), span=2) for row in light]),
         Row(
@@ -399,8 +478,8 @@ def weather_chart(
     for system in thresholds.system:
         cells = []
         for half, forecast in zip(halves, inside, strict=True):
-            effect = rate_period(system, forecast)
-            rated_from = without_past(forecast)[0].start
+            effect = rate_half(system, half, forecast)
+            rated_from = without_past(hours_to_rate(half, forecast))[0].start
             cells.append(_effect(effect, half, rated_from, issued, zone))
         effects.append(Row(system.name, cells))
     omitted = "; ".join(
@@ -415,13 +494,17 @@ def weather_chart(
         "forecast sun, cloud, air temperature, humidity and wind: morning, then "
         "evening. Thin is 2 to 6 mm steel and thick is 12 to 25 mm, on dry to damp "
         "soil. Not for running vehicles, vegetation, snow or wet ground.",
-        f"Sources: {_sources([*days, *light])}.",
+        "Crossover is from the original hours, not the edited values, because it "
+        "needs a value for each hour."
+        if hourly and edited
+        else "",
+        "Crossover has no data because it needs a value for each hour."
+        if not hourly
+        else "",
+        f"Sources: {_sources([*halves, *light])}.",
     ]
     effect_notes = [
-        "Each block is rated by its worst hour. The hours shown are when it is at that "
-        "rating, and are left out more than 48 hours after the forecast was issued. "
-        "Severe weather that is only a slight chance is rated amber. "
-        '"10–12 only" means earlier hours have passed.',
+        BY_HOUR if hourly else BY_HALF_DAY,
         "C clouds, H humidity, P precipitation, T temperature, TS thunderstorms, "
         'V visibility, W wind. "No C/V data" means the rating could be worse.',
         f"Not assessed: {omitted}." if omitted else "",
@@ -432,12 +515,14 @@ def weather_chart(
             f"{len(days)}-day forecast",
             place,
             [day.date for day in days],
-            f"{issued.astimezone(zone):%d %b %H%M}",
+            f"{issued.astimezone(zone):%d %b %H%M}" if issued else "",
+            ("From hourly values" if hourly else "From half-day values")
+            + (", with some edited by hand." if edited else "."),
         ),
         [f"{day.date:%a %d %b %y}" for day in days],
         rows,
         effects,
-        notes,
+        [note for note in notes if note],
         [note for note in effect_notes if note],
     )
 
@@ -446,13 +531,14 @@ def _effect(
     effect: Effect,
     half: WeatherPeriod,
     rated_from: dt.datetime,
-    issued: dt.datetime,
+    issued: dt.datetime | None,
     zone: ZoneInfo,
 ) -> Cell:
     text = LETTERS[effect.level]
     if effect.codes:
         text += f": {'/'.join(effect.codes)}"
-    times = "" if half.start >= issued + TIMED else _spans(effect.spans, half, zone)
+    late = issued is not None and half.start >= issued + TIMED
+    times = "" if late else _spans(effect.spans, half, zone)
     if rated_from > half.start and not times:
         times = f"{_spans([(rated_from, half.end)], half, zone)} only"
     small = [times] if times else []
@@ -483,6 +569,52 @@ def _known(item: WeatherDay | WeatherPeriod, field: str, text: str) -> str:
     return text + ("*" if field in item.partial else "")
 
 
+WIND_FIELDS = ("wind_kph", "gust_kph", "wind_direction_deg")
+
+
+def _mark[T: (WeatherDay, WeatherPeriod)](
+    item: T, was: T, fields: Sequence[str], text: Callable[[T], str]
+) -> tuple[str, ...]:
+    """Says that a value was edited, and what it was if that is known."""
+    if not any(item.sources.get(field) == EDITED for field in fields):
+        return ()
+    if any(was.sources.get(field) == EDITED for field in fields):
+        return ("edited",)  # in a file, which does not keep the original
+    return (f"edited, was {text(was)}",)
+
+
+def _weather_marks(
+    half: WeatherPeriod, was: WeatherPeriod, hours: list[WeatherHour]
+) -> tuple[str, ...]:
+    """Notes, and edits to cloud and humidity, which have no row of their own."""
+    notes = "" if half.notes == "; ".join(half.weather or []) else half.notes
+    marks = [f"{notes[:60]}…" if len(notes) > 60 else notes]
+    marks += _mark(half, was, ("weather",), lambda old: _weather_text(old, hours))
+    for field, name in (("sky_cover_pct", "cloud"), ("humidity_pct", "humidity")):
+
+        def percent(item: WeatherPeriod, field: str = field) -> str:
+            return f"{getattr(item, field):.0f}%"
+
+        if edits := _mark(half, was, (field,), percent):
+            marks.append(f"{name} {percent(half)} {edits[0]}")
+    return tuple(mark for mark in marks if mark)
+
+
+def _high_and_low(day: WeatherDay) -> str:
+    return " / ".join(
+        "ND" if celsius is None else f"{celsius * 1.8 + 32:.0f}°F"
+        for celsius in (day.high_c, day.low_c)
+    )
+
+
+def _items(half: WeatherPeriod, hours: list[WeatherHour]) -> list[WeatherItem]:
+    """The hours say most about the weather, unless it was set by hand."""
+    hourly = any(hour.weather is not None for hour in hours)
+    if hourly and half.sources.get("weather") not in (EDITED, TYPED):
+        return [item for hour in hours for item in hour.weather or []]
+    return [WeatherItem.from_text(text) for text in half.weather or []]
+
+
 def _temperature(day: WeatherDay) -> list[str]:
     def text(name: str, field: str, celsius: float | None) -> str:
         if celsius is None:
@@ -496,7 +628,7 @@ def _temperature(day: WeatherDay) -> list[str]:
 def _weather_text(half: WeatherPeriod, hours: list[WeatherHour]) -> str:
     """Each kind of weather at its likeliest, or how much cloud there is."""
     likeliest: dict[tuple[str, str | None], WeatherItem] = {}
-    for item in (item for hour in hours for item in hour.weather or []):
+    for item in _items(half, hours):
         key = (item.kind, item.intensity)
         if key not in likeliest or _likelihood(item) > _likelihood(likeliest[key]):
             likeliest[key] = item
@@ -505,7 +637,7 @@ def _weather_text(half: WeatherPeriod, hours: list[WeatherHour]) -> str:
         return _known(half, "weather", text.replace("thunderstorms", "T\u2011storms"))
     sky = half.sky_cover_pct
     if sky is None:
-        return "ND"
+        return "ND" if half.weather is None else "no precipitation"
     names = ((12, "clear"), (37, "mostly clear"), (62, "partly cloudy"))
     text = next((name for limit, name in names if sky <= limit), None)
     text = text or ("mostly cloudy" if sky <= 87 else "cloudy")
@@ -536,8 +668,7 @@ def _picture(half: WeatherPeriod, hours: list[WeatherHour]) -> str:
     """The worst weather with a fair chance, or else the sky. Empty if unknown."""
     found = {
         PICTURES.get(item.kind)
-        for hour in hours
-        for item in hour.weather or []
+        for item in _items(half, hours)
         if item.coverage not in UNLIKELY
     }
     for picture in WORST_FIRST:
@@ -578,6 +709,8 @@ def _visibility(half: WeatherPeriod) -> str:
         return "ND"
     miles = half.visibility_m / 1609.344
     text = f"{miles:.0f} SM" if miles >= 3 else f"{miles:.1f} SM"
+    if miles < 1:  # where limits are fractions, such as 1/4 and 5/8
+        text = f"{miles:.2f} SM"
     return _known(half, "visibility_m", text)
 
 
@@ -588,7 +721,7 @@ def _ceiling(half: WeatherPeriod) -> str:
 
 
 def _precipitation(half: WeatherPeriod) -> list[str]:
-    chance = _known(half, "precip_chance_pct", f"{half.precip_chance_pct}%")
+    chance = _known(half, "precip_chance_pct", f"{half.precip_chance_pct or 0:.0f}%")
     amounts = []
     for field, name, value in (
         ("precip_mm", "water", half.precip_mm),
@@ -598,7 +731,13 @@ def _precipitation(half: WeatherPeriod) -> list[str]:
             inches = value / 25.4
             text = f"{inches:.2f} in {name}" if inches >= 0.01 else f"trace of {name}"
             amounts.append(_known(half, field, text))
+    if "precip_chance_pct" not in half.sources and "precip_mm" in half.sources:
+        return amounts or ["none"]
     return [chance, *amounts]
+
+
+def _water(half: WeatherPeriod) -> str:
+    return "ND" if half.precip_mm is None else f"{half.precip_mm / 25.4:.2f} in"
 
 
 ROUND_TO = 30  # minutes, as the estimate is no better than that

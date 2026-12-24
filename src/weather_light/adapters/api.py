@@ -33,6 +33,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 app = FastAPI(title="Weather and Light", lifespan=lifespan)
 app.add_middleware(GZipMiddleware)
 app.include_router(web.router)
+app.add_exception_handler(web.NotShown, web.not_shown)
 app.mount("/static", web.StaticFilesToKeep(directory=web.FOLDER / "static"))
 
 

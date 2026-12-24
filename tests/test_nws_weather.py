@@ -66,7 +66,7 @@ def test_reads_boise_forecast():
     assert row.issued == dt.datetime(2026, 12, 21, 23, 35, 48, tzinfo=dt.UTC)
     assert row.high_c is not None and row.low_c is not None
     assert row.low_c < row.high_c
-    assert row.morning.ceiling_m == 1280  # 1280.16 at 15:00 UTC
+    assert row.morning.ceiling_m == 1280.2  # 1280.16 at 15:00 UTC
     assert row.morning.visibility_m == 16093
     assert row.morning.weather == [
         "isolated light snow showers",
@@ -133,9 +133,11 @@ def test_wind_direction_is_that_of_the_strongest_wind():
     assert row.morning.wind_direction_deg == 270
 
 
-def test_averages_are_weighted_by_time():
+def test_cloud_and_humidity_are_the_worst_of_the_period():
     sky = [("2026-12-22T07", "PT9H", 100), ("2026-12-22T16", "PT3H", 0)]
-    assert one_day(grid(sky_cover_pct=sky)).morning.sky_cover_pct == 75
+    damp = [("2026-12-22T07", "PT2H", 95), ("2026-12-22T09", "PT10H", 40)]
+    morning = one_day(grid(sky_cover_pct=sky, humidity_pct=damp)).morning
+    assert (morning.sky_cover_pct, morning.humidity_pct) == (100, 95)
 
 
 def test_dates_beyond_the_forecast_are_empty():

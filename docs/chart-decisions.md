@@ -99,6 +99,20 @@ forecast.
   altitude, are listed under the chart as not assessed. Otherwise every aviation block
   would be ND.
 
+## Half days, files and edits
+
+- **A half day keeps its worst hour, never an average.** Cloud and humidity used to be
+  averages. This changes the words for the sky: one overcast hour now reads "cloudy".
+- **Half days without hours are rated by their worst values together**, even if those
+  would not come at the same time. That can be worse than the rating from hours, but not
+  better. A slight chance of snow is just "snow" in the file, for example.
+- **Heat is the exception to the worst humidity.** The dampest hour is the coolest one,
+  so the heat index uses the highest dew point if the file has it.
+- **Edits win over the original**, after a question that lists each change. An edit is
+  for the whole half day, so its rating has no hours beside it. New highs and lows
+  stretch the hourly temperatures, so the hottest hour stays the hottest.
+- **Crossover ignores edits**, because it needs a value for each hour, and a note says so.
+
 ## Thermal crossover estimate
 
 Crossover is when a target and its background are the same temperature, so an infrared

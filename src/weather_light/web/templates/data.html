@@ -1,0 +1,75 @@
+<form class="data" id="data" action="/open" method="post">
+  <h2>Save or edit this weather</h2>
+  {% for name in ("lat", "lon", "time_zone", "start", "days") %}
+  <input type="hidden" name="{{ name }}" value="{{ values[name] }}">
+  {% endfor %}
+  <input type="hidden" name="original" value="{{ page.original }}">
+  <input type="hidden" name="confirmed">
+  <details{% if page.cells or not charts.data.original[0].issued and not charts.data.is_hourly %} open{% endif %}>
+    <summary>{{ "Edit values" if charts.data.is_hourly else "Edit or type in values" }}</summary>
+    <p class="hint">Gray values are the original. Leave a box empty to keep it. An edit is for the whole half day, and is marked on the chart. For no ceiling, type UNL.</p>
+    <div class="wide">
+      <table>
+        <thead>
+          <tr>
+            <th class="name" scope="col">Value</th>
+            {% for date in charts.weather.dates %}
+            {% for period in charts.weather.periods %}
+            <th{% if loop.first %} class="day"{% endif %} scope="col">{{ date }}<br>{{ period }}</th>
+            {% endfor %}
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for label, cells in edit_rows %}
+          <tr>
+            <th class="name" scope="row">{{ label }}</th>
+            {% for cell in cells %}
+            <td{% if loop.index0 is even %} class="day"{% endif %}>
+              {% if cell.name.endswith("/precip") %}
+              <select name="{{ cell.name }}" aria-label="{{ cell.label }}" data-original="{{ cell.original }}" data-typed="{{ cell.typed }}">
+                <option value="">{{ cell.original or "–" }}</option>
+                {% for kind in precipitation if kind != cell.original %}
+                <option{% if kind == cell.typed %} selected{% endif %}>{{ kind }}</option>
+                {% endfor %}
+              </select>
+              {% else %}
+              <input name="{{ cell.name }}" aria-label="{{ cell.label }}" autocomplete="off" maxlength="40" placeholder="{{ cell.original }}" value="{{ cell.typed }}" data-original="{{ cell.original }}" data-typed="{{ cell.typed }}">
+              {% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <noscript>
+      <label class="theme"><input type="checkbox" name="confirmed" value="yes"> Show my edits as authoritative over the original</label>
+    </noscript>
+    <div class="buttons">
+      <button>Apply edits</button>
+      {% if page.cells %}
+      <button class="second" name="remove" value="yes">Remove all edits</button>
+      {% endif %}
+    </div>
+  </details>
+  <div class="buttons">
+    <button class="second" formaction="/open/slides">Download PowerPoint</button>
+    <button class="second" formaction="/open/half-day.csv">Half-day CSV</button>
+    {% if charts.data.is_hourly %}
+    <button class="second" formaction="/open/hourly.csv">{{ "Original hourly" if page.cells else "Hourly" }} CSV</button>
+    {% endif %}
+    <button class="second" formaction="/open/light.csv">Light CSV</button>
+  </div>
+  <p class="hint">COA Builder opens the half-day and light files. This app opens the half-day and hourly files.</p>
+  <output></output>
+  <dialog aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Use your edits in place of the original?</h2>
+    <p>Your edits will be shown as authoritative over the original data. The ratings, slides and half-day file will use them. The original is kept, and each edit is marked.</p>
+    <ul></ul>
+    <div class="buttons">
+      <button type="button" class="second" value="no" autofocus>Go back</button>
+      <button type="button" value="yes">Yes, use my edits</button>
+    </div>
+  </dialog>
+</form>

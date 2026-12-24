@@ -18,7 +18,7 @@ try {
 } catch { /* as above */ }
 
 form.addEventListener("submit", (event) => {
-  const slides = event.submitter?.hasAttribute("formaction");
+  const slides = event.submitter?.getAttribute("formaction") === "/slides";
   progress.value = slides ? "Making the slides. They will download shortly." : "Getting the data…";
   if (slides) setTimeout(() => { progress.value = ""; }, 8000);
   try {
@@ -29,3 +29,52 @@ form.addEventListener("submit", (event) => {
 
 // Going back shows the page as it was left, message included.
 window.addEventListener("pageshow", () => { progress.value = ""; });
+
+// Edits replace the original only after a clear yes. The server checks for it too.
+const data = document.querySelector("#data");
+if (data) {
+  const dialog = data.querySelector("dialog");
+  const says = data.querySelector("output");
+  let submitter = null;
+
+  const replacing = () => [...data.querySelectorAll("[data-original]")].filter((cell) => {
+    const typed = cell.value.trim();
+    const { original, typed: before } = cell.dataset;
+    return original && typed && typed !== before && typed !== original;
+  });
+
+  data.addEventListener("submit", (event) => {
+    const confirmed = data.querySelector("input[type=hidden][name=confirmed]");
+    const edits = event.submitter?.name === "remove" ? [] : replacing();
+    if (edits.length && submitter !== event.submitter) {
+      event.preventDefault();
+      submitter = event.submitter;
+      dialog.querySelector("ul").replaceChildren(...edits.map((cell) => {
+        const item = document.createElement("li");
+        item.textContent = `${cell.getAttribute("aria-label")}: ${cell.dataset.original} → ${cell.value.trim()}`;
+        return item;
+      }));
+      dialog.showModal();
+      return;
+    }
+    submitter = null;
+    confirmed.value = "yes";
+    const saving = event.submitter?.hasAttribute("formaction");
+    says.value = saving ? "Making the file. It will download shortly." : "Updating the charts…";
+    if (saving) setTimeout(() => { says.value = ""; }, 8000);
+  });
+
+  dialog.addEventListener("click", (event) => {
+    if (event.target.value === "no") dialog.close();
+    if (event.target.value !== "yes") return;
+    const button = submitter;
+    dialog.close("yes");
+    submitter = button;
+    data.requestSubmit(button);
+  });
+  dialog.addEventListener("close", () => {
+    if (dialog.returnValue !== "yes") submitter = null;
+    dialog.returnValue = "";
+  });
+  window.addEventListener("pageshow", () => { says.value = ""; });
+}

@@ -1,5 +1,6 @@
 """The charts as PowerPoint tables and shapes, which can be edited there."""
 
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 from textwrap import wrap
@@ -63,6 +64,7 @@ TABLE_TOP, HEADER_HEIGHT = 0.82, 0.26
 PICTURE_HEIGHT = 0.45
 PICTURE_ROOM = 0.54
 NOTES_HEIGHT = 0.9
+TABLE_SPACE = HIGH - TABLE_TOP - NOTES_HEIGHT - 0.45
 SMALLEST, LARGEST = 8, 12  # points, for text on any slide and in the tables
 NAME_SIZE = 10
 LINE = 1.3  # height of a line of text, for its size
@@ -87,6 +89,8 @@ def _add_slide(deck: Any, heading: Heading, before: str = "") -> Any:
     text = f"{heading.place}. All times are local: {heading.zone}."
     if heading.issued:
         text += f" Forecast issued {heading.issued}."
+    if heading.detail:
+        text += f" {heading.detail}"
     return _titled_slide(deck, before + heading.title, text)
 
 
@@ -203,6 +207,9 @@ def _table(slide: Any, chart: WeatherChart, rows: list[Row]) -> float:
     columns = 1 + 2 * len(chart.dates)
     width = (WIDE - 2 * EDGE - NAME_WIDTH) / (columns - 1)
     size, heights = _fitted(rows, width)
+    if sum(heights) > TABLE_SPACE:
+        rows = _without_originals(rows)
+        size, heights = _fitted(rows, width)
     shape = slide.shapes.add_table(
         len(rows) + 2,
         columns,
@@ -241,7 +248,6 @@ def _table(slide: Any, chart: WeatherChart, rows: list[Row]) -> float:
 
 def _fitted(rows: list[Row], width: float) -> tuple[float, list[float]]:
     """The largest text size at which the table fits, and the row heights."""
-    space = HIGH - TABLE_TOP - NOTES_HEIGHT - 0.45
     size = float(LARGEST)
     while True:
         heights = [HEADER_HEIGHT, HEADER_HEIGHT]
@@ -250,9 +256,18 @@ def _fitted(rows: list[Row], width: float) -> tuple[float, list[float]]:
             picture = PICTURE_ROOM if any(c.picture for c in row.cells) else 0
             text = max(tallest, NAME_SIZE * LINE / 72)
             heights.append(0.06 + text + picture)
-        if sum(heights) <= space or size <= SMALLEST:
+        if sum(heights) <= TABLE_SPACE or size <= SMALLEST:
             return size, heights
         size -= 0.5
+
+
+def _without_originals(rows: list[Row]) -> list[Row]:
+    """With many edits there is only room to mark them. The page has the originals."""
+
+    def shorter(cell: Cell) -> Cell:
+        return replace(cell, small=tuple(s.split(", was ")[0] for s in cell.small))
+
+    return [Row(row.name, [shorter(cell) for cell in row.cells]) for row in rows]
 
 
 def _small(size: float) -> float:

@@ -48,19 +48,23 @@ class WeatherPeriod(BaseModel):
 
     start: AwareDatetime
     end: AwareDatetime
-    weather: list[str] | None  # such as "chance light snow showers"
-    sky_cover_pct: int | None  # average
-    ceiling_m: int | None  # lowest
-    visibility_m: int | None  # lowest
-    wind_kph: int | None  # strongest sustained
-    wind_direction_deg: int | None  # where the strongest wind comes from
-    gust_kph: int | None
-    precip_chance_pct: int | None  # highest for any part of the period
-    precip_mm: float | None  # total, with snow as water
-    snow_mm: float | None  # total depth
-    humidity_pct: int | None  # average
-    sources: dict[str, str]
-    partial: list[str]
+    temp_max_c: float | None = None
+    temp_min_c: float | None = None
+    weather: list[str] | None = None  # such as "chance light snow showers"
+    sky_cover_pct: float | None = None  # highest
+    ceiling_m: float | None = None  # lowest
+    visibility_m: float | None = None  # lowest
+    wind_kph: float | None = None  # strongest sustained
+    wind_direction_deg: int | None = None  # where the strongest wind comes from
+    gust_kph: float | None = None
+    precip_chance_pct: float | None = None  # highest for any part of the period
+    precip_mm: float | None = None  # total, with snow as water
+    snow_mm: float | None = None  # total depth
+    humidity_pct: float | None = None  # highest
+    dew_point_c: float | None = None  # highest
+    notes: str = ""
+    sources: dict[str, str] = {}
+    partial: list[str] = []
 
 
 class WeatherDay(BaseModel):
@@ -72,13 +76,35 @@ class WeatherDay(BaseModel):
     date: dt.date
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
-    issued: AwareDatetime
+    issued: AwareDatetime | None  # None for values typed in or from a file without it
     high_c: float | None
     low_c: float | None
     morning: WeatherPeriod  # 0000 to 1200 local
     evening: WeatherPeriod  # 1200 to 2400 local
     sources: dict[str, str]
     partial: list[str]
+
+
+# The National Weather Service's words for how likely or widespread, and how strong.
+COVERAGES = (
+    "areas",
+    "brief",
+    "chance",
+    "definite",
+    "few",
+    "frequent",
+    "intermittent",
+    "isolated",
+    "likely",
+    "numerous",
+    "occasional",
+    "patchy",
+    "periods",
+    "scattered",
+    "slight_chance",
+    "widespread",
+)
+INTENSITIES = ("very_light", "light", "moderate", "heavy")
 
 
 class WeatherItem(BaseModel):
@@ -93,6 +119,17 @@ class WeatherItem(BaseModel):
         words = (self.coverage, self.intensity, self.kind)
         return " ".join(word for word in words if word).replace("_", " ")
 
+    @classmethod
+    def from_text(cls, text: str) -> "WeatherItem":
+        """The opposite of `text`."""
+        rest = "_".join(text.lower().split())
+        found: dict[str, str | None] = {}
+        for name, words in (("coverage", COVERAGES), ("intensity", INTENSITIES)):
+            word = next((word for word in words if rest.startswith(f"{word}_")), None)
+            found[name] = word
+            rest = rest.removeprefix(f"{word}_") if word else rest
+        return cls(kind=rest, **found)
+
 
 class WeatherHour(BaseModel):
     """Forecast for one hour. A field missing from `sources` has no forecast."""
@@ -105,7 +142,11 @@ class WeatherHour(BaseModel):
     ceiling_m: float | None = None  # None but in `sources` when there is no ceiling
     visibility_m: float | None = None
     wind_kph: float | None = None
+    wind_direction_deg: float | None = None
     gust_kph: float | None = None
+    precip_chance_pct: float | None = None
+    precip_mm: float | None = None  # in this hour, with snow as water
+    snow_mm: float | None = None
     humidity_pct: float | None = None
     weather: list[WeatherItem] | None = None
     sources: dict[str, str] = {}

@@ -1,0 +1,5 @@
+# weather-light 1; kind=half-day; source=file
+date,period,temp_max_c,temp_min_c,wind_kt,gust_kt,wind_dir,vis_km,ceiling_ft,cloud_pct,precip,precip_mm,humidity_pct,dew_c,pressure_inhg,notes
+2026-12-24,0000-1200,1,-3,3 - 17 kt,22,NW,3 - 5 km,1500,100,freezing rain,Trace,96%,-3,29.80,"Fog, clearing late"
+24DEC26,PM,4 °C,0,8,,270,16,UNL,20,none,0,,,,
+2026-12-25,AM,2,-5,5,9,180,12.5,100000,40,none,0,70,-8,30.10,

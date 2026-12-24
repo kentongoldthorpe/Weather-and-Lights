@@ -19,6 +19,12 @@ brackets match the works cited on the page and the last slide (`adapters/method.
 | Crossover | [17] FM 34-81-1 | Appendix F: a target without an internal heat source reaches the temperature of its background | Read |
 | Sunrise, sunset, twilight | [12] NOAA, [18] Naval Observatory | Page 2; definitions of 0.833, 6 and 12 degrees | Read |
 | Part of the moon lit | [19] University of Coimbra | Phase angle and elongation | Read. See below |
+| Wind chill | [20] National Weather Service | Under the chart. For 50 °F or less and more than 3 mph | Read, and four values checked against the chart |
+| Heat index | [21] Weather Prediction Center | Rothfusz regression, its two adjustments, and the simple formula under 80 °F | Read, and four values checked against the chart |
+
+Wind chill and heat index are worked out only for typed, edited or half-day values. The
+forecast service supplies its own for each hour. The dew point in the half-day file is
+the vapor pressure formula [3] solved for temperature.
 
 ## Steps of our own
 

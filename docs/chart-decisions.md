@@ -150,6 +150,7 @@ that ends. On a cloudy night the two can be nearly the same temperature for hour
 infrared sensor would have little contrast then too, and the row does not show it.
 
 The formulas, values and works cited are at the bottom of the page and on the last slide.
+`docs/formula-sources.md` says where in each work a formula is.
 
 **What it leaves out.** Heat from engines, tracks, people or crews; vegetation, snow
 cover, pavement and water; rain and wet surfaces (days with likely rain or snow say "wet,

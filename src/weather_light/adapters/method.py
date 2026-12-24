@@ -1,6 +1,7 @@
 """The formulas and works cited, for both the web page and PowerPoint.
 
-The formulas are the ones in core/thermal.py. Change both together.
+The formulas are the ones in core/thermal.py and adapters/astral_light.py. Change them
+together. docs/formula-sources.md says where in each work a formula is.
 """
 
 from dataclasses import dataclass
@@ -12,7 +13,7 @@ from weather_light.core.thermal import BACKGROUNDS, STEEL_HEAT_CAPACITY, THICK, 
 class Formula:
     name: str
     text: str
-    source: int | None = None  # number in the works cited
+    sources: tuple[int, ...]  # numbers in the works cited
 
 
 @dataclass(frozen=True)
@@ -28,27 +29,43 @@ INTRODUCTION = (
 )
 
 FORMULAS = (
-    Formula("Sunlight, clear sky", "S₀ = 1098 sin β · exp(−0.059 / sin β)", 1),
-    Formula("Sunlight under cloud", "S = S₀ (1 − 0.75 c^3.4)", 2),
+    Formula("Height of the sun", "sin β = sin φ sin δ + cos φ cos δ cos H", (12,)),
+    Formula("Sunlight, clear sky", "S₀ = 1098 sin β · exp(−0.059 / sin β)", (1,)),
+    Formula("Sunlight under cloud", "S = S₀ (1 − 0.75 c^3.4)", (2,)),
     Formula(
         "Vapor pressure",
         "e = RH · eₛ(Tₐ),  eₛ(t) = 0.6108 exp(17.27 t / (t + 237.3))",
-        3,
+        (3,),
     ),
-    Formula("Clear sky emissivity", "ε₀ = 1.24 (10 e / Tₐ)^(1/7)", 4),
-    Formula("Heat from the sky", "L = [(1 − 0.84 c) ε₀ + 0.84 c] σ Tₐ⁴", 5),
-    Formula("Heat exchange with air", "h = 5.7 + 3.8 v", 6),
-    Formula("Heat gained by a surface", "Q = a S + ε (L − σ T⁴) + h (Tₐ − T)"),
-    Formula("Drying of damp soil", "E = w h (eₛ(T) − e) / 0.066", 3),
-    Formula("Steel temperature", "dT/dt = Q / (C d)"),
+    Formula("Clear sky emissivity", "ε₀ = 1.24 (10 e / Tₐ)^(1/7)", (4,)),
+    Formula("Heat from the sky", "L = [(1 − 0.84 c) ε₀ + 0.84 c] σ Tₐ⁴", (5,)),
+    Formula("Heat exchange with air", "h = 5.7 + 3.8 v", (6,)),
+    Formula("Heat gained by a surface", "Q = a S + ε (L − σ T⁴) + h (Tₐ − T)", (6, 13)),
+    Formula("Drying of damp soil", "E = w h (eₛ(T) − e) / 0.066", (3, 14)),
+    Formula("Steel temperature", "dT/dt = Q / (C d)", (15,)),
     Formula(
-        "Soil temperature", "C ∂T/∂t = k ∂²T/∂z²,  with Q − E entering at the surface"
+        "Soil temperature",
+        "C ∂T/∂t = k ∂²T/∂z²,  with Q − E entering at the surface",
+        (13, 16),
     ),
-    Formula("Crossover", "T of steel = T of soil"),
+    Formula("Crossover", "T of steel = T of soil", (17,)),
+    Formula(
+        "Sunrise, sunset, twilight",
+        "cos H = (−sin p − sin φ sin δ) / (cos φ cos δ)",
+        (12, 18),
+    ),
+    Formula(
+        "Part of the moon lit",
+        "(1 − cos ψ) / 2,  cos ψ = sin δ sin δₘ + cos δ cos δₘ cos(α − αₘ)",
+        (19,),
+    ),
 )
 
 SYMBOLS = (
-    "β height of the sun; c cloud cover, 0 to 1; RH humidity, 0 to 1; Tₐ air and T "
+    "β height of the sun; φ latitude; δ declination, H hour angle and α right "
+    "ascension of the sun; δₘ, αₘ the same for the moon; ψ angle between them; "
+    "p degrees below the horizon: 0.833 sunrise, 6 civil, 12 nautical; "
+    "c cloud cover, 0 to 1; RH humidity, 0 to 1; Tₐ air and T "
     "surface temperature, K (t is in °C); e vapor pressure, kPa; v wind, m/s; "
     "σ = 5.67 × 10⁻⁸ W/m²K⁴; a sunlight absorbed; ε heat emitted; w wetness; "
     "C heat capacity; d thickness; k conductivity; z depth."
@@ -67,8 +84,8 @@ def _values() -> str:
         for g in BACKGROUNDS
     )
     return (
-        f"Values we chose as typical: thin steel {sizes[0]} mm, thick steel {sizes[1]} "
-        f"mm, a {steel.absorbs:.2f}, ε {steel.emits:.2f}, "
+        f"Our assumptions, not from a source: thin steel {sizes[0]} mm, "
+        f"thick steel {sizes[1]} mm, a {steel.absorbs:.2f}, ε {steel.emits:.2f}, "
         f"C {STEEL_HEAT_CAPACITY / 1e6:.1f} MJ/m³K; {soils}."
     )
 
@@ -78,9 +95,9 @@ VALUES = _values()
 LIMITS = (
     "Checked against one day of field images, of thin metal sheets on a road [7]: "
     "about 15 minutes late in the morning and up to an hour early in the evening. "
-    "Times for thick steel have not been checked against measurements. The constants "
-    "from 1, 2, 4, 5 and 6 were checked in later works that quote them, not in the "
-    "originals."
+    "Times for thick steel have not been checked against measurements. Paint that "
+    "absorbs 0.70 can move them by about 2 hours. For 1, 2, 4 and 6 we read the "
+    "formula in later works that quote it, and for 5 in the abstract."
 )
 
 WORKS = (
@@ -91,7 +108,8 @@ WORKS = (
     ),
     Work(
         "Kasten, F., & Czeplak, G. (1980). Solar and terrestrial radiation dependent "
-        "on the amount and type of cloud. Solar Energy, 24, 177–189."
+        "on the amount and type of cloud. Solar Energy, 24, 177–189.",
+        "https://doi.org/10.1016/0038-092X(80)90391-6",
     ),
     Work(
         "Allen, R. G., Pereira, L. S., Raes, D., & Smith, M. (1998). Crop "
@@ -134,5 +152,43 @@ WORKS = (
         "Astral, a Python package. Used with our own code for sun and moon times the "
         "Observatory does not supply, and for the height of the sun.",
         "https://github.com/sffjunkie/astral",
+    ),
+    Work(
+        "NOAA Global Monitoring Division. General Solar Position Calculations.",
+        "https://gml.noaa.gov/grad/solcalc/solareqns.PDF",
+    ),
+    Work(
+        "Deardorff, J. W. (1978). Efficient prediction of ground surface temperature "
+        "and moisture. Journal of Geophysical Research, 83(C4), 1889–1903.",
+        "https://doi.org/10.1029/JC083iC04p01889",
+    ),
+    Work(
+        "Mihailović, D. T., et al. (1995). The validation of various schemes for "
+        "parameterizing evaporation from bare soil. Boundary-Layer Meteorology, 76, "
+        "259–289.",
+        "https://doi.org/10.1007/BF00709354",
+    ),
+    Work(
+        "Lienhard, J. H., IV, & Lienhard, J. H., V. A Heat Transfer Textbook, "
+        "section 1.3, lumped-capacity solution.",
+        "https://ahtt.mit.edu/",
+    ),
+    Work(
+        "Kroes, J. G., & van Dam, J. C. (Eds.) (2003). Reference Manual SWAP version "
+        "3.0.3. Alterra-report 773, chapter 9.",
+        "https://edepot.wur.nl/35471",
+    ),
+    Work(
+        "Department of the Army (1992). FM 34-81-1, Battlefield Weather Effects, "
+        "appendix F.",
+        "https://www.globalsecurity.org/intell/library/policy/army/fm/34-81-1/appf.htm",
+    ),
+    Work(
+        "US Naval Observatory. Rise, Set, and Twilight Definitions.",
+        "https://aa.usno.navy.mil/faq/RST_defs",
+    ),
+    Work(
+        "University of Coimbra. Astronomical Ephemerides: Phases of the Moon.",
+        "http://www.mat.uc.pt/~efemast/help/en/lua_fas.htm",
     ),
 )

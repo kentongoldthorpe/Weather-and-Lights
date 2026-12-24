@@ -10,7 +10,7 @@
         <tr>
           <th scope="row">{{ formula.name }}</th>
           <td>{{ formula.text }}</td>
-          <td>{% if formula.source %}<a href="#work-{{ formula.source }}">[{{ formula.source }}]</a>{% endif %}</td>
+          <td>{% for n in formula.sources %}<a href="#work-{{ n }}">[{{ n }}]</a> {% endfor %}</td>
         </tr>
         {% endfor %}
       </tbody>

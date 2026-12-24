@@ -267,7 +267,8 @@ def test_method_is_on_the_page_and_the_last_slide(client):
     texts = "\n".join(s.text_frame.text for s in slide.shapes if s.has_text_frame)
     for formula in method.FORMULAS:
         assert formula.text in page and formula.text in formulas
-        assert formula.source is None or formula.source <= len(method.WORKS)
+        assert formula.sources
+        assert all(1 <= n <= len(method.WORKS) for n in formula.sources)
     for work in method.WORKS:
         assert work.text in page and work.text in texts
 

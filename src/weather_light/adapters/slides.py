@@ -416,7 +416,7 @@ def _moon(slide: Any, row: NightRow, x: float, y: float, scale: float) -> None:
 
 def _method_slide(slide: Any) -> None:
     top, left_width, gap = 0.95, 6.9, 0.25
-    row_height = 0.29
+    row_height = 0.26
     rows = len(method.FORMULAS) + 1
     shape = slide.shapes.add_table(
         rows,
@@ -430,15 +430,13 @@ def _method_slide(slide: Any) -> None:
     style = shape._element.graphic.graphicData.tbl.tblPr
     style.find("{*}tableStyleId").text = GRID_STYLE
     table.first_row = table.horz_banding = False
-    for column, width in zip(table.columns, (1.75, 4.55, 0.6), strict=True):
+    for column, width in zip(table.columns, (1.75, 4.4, 0.75), strict=True):
         column.width = Inches(width)
     for n, text in enumerate(("What", "Formula", "Source")):
         _name(table.cell(0, n), text)
     for r, formula in enumerate(method.FORMULAS, start=1):
         _name(table.cell(r, 0), formula.name)
-        source = (
-            f"[{formula.source}]" if formula.source else "–"
-        )  # not empty, or the row grows
+        source = " ".join(f"[{n}]" for n in formula.sources)
         for c, text in ((1, formula.text), (2, source)):
             cell = table.cell(r, c)
             _write(cell.text_frame, text, 10)
@@ -448,7 +446,7 @@ def _method_slide(slide: Any) -> None:
         row.height = Inches(row_height)
     below = top + rows * row_height + 0.1
     notes = "\n".join((method.SYMBOLS, method.VALUES, method.LIMITS))
-    _text(slide, EDGE, below, left_width, 1.6, notes, 9)
+    _text(slide, EDGE, below, left_width, 1.9, notes, 9)
 
     x = EDGE + left_width + gap
     width = WIDE - EDGE - x
@@ -460,7 +458,7 @@ def _method_slide(slide: Any) -> None:
     _write(box.text_frame, "\n".join(works), 9)
     box.text_frame.vertical_anchor = MSO_ANCHOR.TOP
     for paragraph, work in zip(box.text_frame.paragraphs, method.WORKS, strict=True):
-        paragraph.space_after = Pt(4)
+        paragraph.space_after = Pt(2)
         if work.link:
             run = paragraph.add_run()
             run.text = " Link"

@@ -292,7 +292,9 @@ class WeatherChart:
     heading: Heading
     dates: list[str]
     rows: list[Row]
+    effects: list[Row]
     notes: list[str]
+    effect_notes: list[str]
     periods: tuple[str, str] = ("0000–1200", "1200–2400")
 
 
@@ -333,34 +335,37 @@ def weather_chart(
             ],
         ),
     ]
+    effects = []
     for system in thresholds.system:
         cells = []
         for half, forecast in zip(halves, inside, strict=True):
             effect = rate_period(system, forecast)
             rated_from = without_past(forecast)[0].start
             cells.append(_effect(effect, half, rated_from, issued, zone))
-        rows.append(Row(system.name, cells))
+        effects.append(Row(system.name, cells))
     omitted = "; ".join(
         f"{system.name}: {', '.join(system.not_assessed)}"
         for system in thresholds.system
         if system.not_assessed
     )
     notes = [
+        "The picture is the worst weather with at least a 25 percent chance, or else "
+        "the sky. An asterisk marks a value for only part of the period.",
+        "Crossover is an estimate of when unheated steel and bare soil match, from "
+        "forecast sun, cloud, air temperature, humidity and wind: morning, then "
+        "evening. Thin is 2 to 6 mm steel and thick is 12 to 25 mm, on dry to damp "
+        "soil. Not for running vehicles, vegetation, snow or wet ground.",
+        f"Sources: {_sources([*days, *light])}.",
+    ]
+    effect_notes = [
         "Each block is rated by its worst hour. The hours shown are when it is at that "
         "rating, and are left out more than 48 hours after the forecast was issued. "
         "Severe weather that is only a slight chance is rated amber. "
         '"10–12 only" means earlier hours have passed.',
         "C clouds, H humidity, P precipitation, T temperature, TS thunderstorms, "
-        'V visibility, W wind. "No C/V data" means the rating could be worse. The '
-        "picture is the worst weather with at least a 25 percent chance, or else the "
-        "sky. An asterisk marks a value for only part of the period.",
-        "Crossover is an estimate of when unheated steel and bare soil match, from "
-        "forecast sun, cloud, air temperature, humidity and wind: morning, then "
-        "evening. Thin is 2 to 6 mm "
-        "steel and thick is 12 to 25 mm, on dry to damp soil. Not for running "
-        "vehicles, vegetation, snow or wet ground.",
+        'V visibility, W wind. "No C/V data" means the rating could be worse.',
         f"Not assessed: {omitted}." if omitted else "",
-        f"Thresholds: {thresholds.source}. Sources: {_sources([*days, *light])}.",
+        f"Thresholds: {thresholds.source}.",
     ]
     return WeatherChart(
         _heading(
@@ -371,7 +376,9 @@ def weather_chart(
         ),
         [f"{day.date:%a %d %b %y}" for day in days],
         rows,
-        [note for note in notes if note],
+        effects,
+        notes,
+        [note for note in effect_notes if note],
     )
 
 

@@ -4,6 +4,7 @@
   --page: #fff;
   --ink: #0b0b0b;
   --soft-ink: #333;
+  --example-ink: #666;
   --panel: #f3f3f3;
   --field: #fff;
   --line: #c2c2c2;
@@ -25,6 +26,7 @@
     --page: #191919;
     --ink: #f0f0f0;
     --soft-ink: #bdbdbd;
+    --example-ink: #949494;
     --panel: #262626;
     --field: #191919;
     --line: #474747;
@@ -58,23 +60,23 @@ p { margin: 4px 0; }
 
 /* The form */
 form { padding: 10px 12px 12px; background: var(--panel); border-radius: 8px; }
-form header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin-bottom: 8px; }
+form header { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; margin-bottom: 8px; }
 h1 { font-size: 18px; }
 .hint { flex: 1; min-width: 12em; margin: 0; color: var(--soft-ink); font-size: 13px; }
-label.theme { display: flex; align-items: center; font-weight: 400; }
-/* One line when there is room. What does not fit moves to the next. */
-.fields { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; }
+label.theme { display: flex; align-items: center; min-height: 48px; margin: -8px 0; font-weight: 400; }
+/* Sizes follow docs/design-guide.md. What does not fit moves to the next line. */
+.fields { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 label { display: grid; gap: 2px; font-weight: 600; font-size: 13px; }
-.fields :is(input, select, button) { box-sizing: border-box; height: 34px; margin: 0; padding: 0 8px; border-radius: 4px; font: inherit; font-size: 14px; }
+form :is(.fields input, select, button) { box-sizing: border-box; height: 48px; margin: 0; padding: 0 12px; border-radius: 4px; font: inherit; font-size: 14px; }
 .fields :is(input, select) { width: 100%; border: 1px solid #767676; background: var(--field); color: inherit; }
-input::placeholder { color: #808080; font-weight: 400; }
+input::placeholder { color: var(--example-ink); font-weight: 400; }
 .fields label { flex: 1 1 7.5em; }
 .fields label:has([list]) { flex: 2 1 12em; }
 .fields label:has([type="date"]) { flex-basis: 10em; }
 .fields label:has(select) { flex: 0 1 4.5em; }
-.buttons { display: flex; gap: 10px; }
-.fields button { padding-inline: 14px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 600; white-space: nowrap; cursor: pointer; }
-.fields button.second { background: var(--field); color: var(--accent); }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+form button { padding-inline: 20px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.buttons .second { background: var(--field); color: var(--accent); }
 output:not(:empty) { display: block; margin-top: 8px; }
 .problem { margin: 12px 0 0; padding: 10px 14px; border-left: 4px solid #dc3c3d; background: var(--problem); list-style: none; }
 
@@ -100,8 +102,7 @@ small { display: block; width: fit-content; margin: auto; font-size: 11px; }
 .red { background: #a81c28; color: #fff; }
 .unknown { background: repeating-linear-gradient(135deg, var(--stripe-1) 0 5px, var(--stripe-2) 5px 7px); }
 td:is(.green, .amber, .red, .unknown) div { font-size: 13px; font-weight: 700; }
-/* A thin edge around dark letters. White ones on red are clear without it. */
-:is(.green, .amber) { paint-order: stroke fill; -webkit-text-stroke: 2px #fff; }
+/* A thin edge keeps letters clear of stripes. Plain colors do not need one. */
 .nights .on-dark { paint-order: stroke fill; stroke: #fff; stroke-width: 2.5px; }
 .unknown { paint-order: stroke fill; -webkit-text-stroke: 4px var(--page); }
 

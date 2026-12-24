@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Weather and light</title>
+  <link rel="icon" type="image/svg+xml" href="{{ static('icon.svg') }}">
   <link rel="stylesheet" href="{{ static('style.css') }}">
   <script src="{{ static('app.js') }}" defer></script>
 </head>
@@ -38,10 +39,10 @@
           {% endfor %}
         </select>
       </label>
-      <div class="buttons">
-        <button>Show charts</button>
-        <button class="second" formaction="/slides">Download PowerPoint</button>
-      </div>
+    </div>
+    <div class="buttons">
+      <button>Show charts</button>
+      <button class="second" formaction="/slides">Download PowerPoint</button>
     </div>
     <datalist id="time-zones">
       {% for name in time_zones %}

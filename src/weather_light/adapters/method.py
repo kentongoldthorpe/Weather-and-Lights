@@ -23,9 +23,8 @@ class Work:
 
 TITLE = "Method and sources"
 INTRODUCTION = (
-    "Thermal crossover is estimated by adding up the heat that steel and soil gain and "
-    "lose every two minutes. Crossover is when their surface temperatures are equal. "
-    "This is our own calculation, not doctrine."
+    "Thermal crossover is when steel and soil have the same surface temperature. We "
+    "estimate it from the heat each gains and loses. It is not doctrine."
 )
 
 FORMULAS = (

@@ -85,8 +85,6 @@ forecast.
   color-blind readers. The usual mid-green and red look nearly the same to people with
   the most common kind of color blindness. The light chart's colors differ in the same
   way.
-- **Dark letters on a color have a thin white edge.** Letters on red are white, which is
-  clearer there than dark letters with an edge.
 - **ND is striped gray**, not another color, which could be taken for another level.
 - **Known bad beats unknown.** If wind is red and ceiling is missing, the block is red.
 - **Unknown beats good.** If wind is green and ceiling is missing, the block is ND. If it
@@ -170,6 +168,8 @@ it with what your own sensors see before relying on it.**
 
 ## PowerPoint
 
+- **The forecast and its effects have a slide each**, so that no text is under 8 pt. See
+  `docs/design-guide.md`.
 - **Slides are made of tables and shapes**, not pictures, so that a cell can be
   corrected or restyled for a brief.
 - **The weather pictures and moons are images** with transparent backgrounds.

@@ -1,6 +1,5 @@
 import datetime as dt
 import html
-import json
 import re
 from io import BytesIO
 from pathlib import Path
@@ -8,12 +7,11 @@ from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 from pptx import Presentation
 from pptx.enum.dml import MSO_FILL
 
 from weather_light.adapters import chart_data, method
-from weather_light.adapters.api import app, light_source, weather_source
+from weather_light.adapters.api import app, weather_source
 from weather_light.adapters.astral_light import AstralLightSource
 from weather_light.adapters.nws_weather import NwsWeatherSource
 from weather_light.adapters.slides import LEVEL_FILLS, LIGHT_FILLS, PICTURES
@@ -77,19 +75,6 @@ def test_page_does_not_guess_where_the_moon_is(client):
 def test_polar_summer_is_unknown_without_any_sun_events():
     spans = night(UTQIAGVIK, dt.date(2026, 6, 21)).spans
     assert [span.light for span in spans] == [Light.UNKNOWN]
-
-
-@pytest.fixture
-def client(monkeypatch):
-    def handler(request):
-        kind = "point" if request.url.path.startswith("/points/") else "grid"
-        body = json.loads((SAVED / f"boise_{kind}.json").read_text())
-        return httpx.Response(200, json=body)
-
-    source = NwsWeatherSource(httpx.Client(transport=httpx.MockTransport(handler)))
-    monkeypatch.setitem(app.dependency_overrides, light_source, AstralLightSource)
-    monkeypatch.setitem(app.dependency_overrides, weather_source, lambda: source)
-    return TestClient(app)
 
 
 def ask(client, path="/", **changes):
@@ -220,11 +205,13 @@ def test_slides_have_an_editable_table_with_the_same_content(client):
     response = ask(client, "/slides")
     disposition = response.headers["content-disposition"]
     assert disposition == 'attachment; filename="weather-light-2026-12-22.pptx"'
-    weather, light, _ = Presentation(BytesIO(response.content)).slides
+    weather, effects, light, _ = Presentation(BytesIO(response.content)).slides
     names = [shape.name for shape in weather.shapes]
     assert sum(name in ("clear", "partly", "cloudy", "snow") for name in names) == 10
     assert sum("% lit" in shape.name for shape in light.shapes) == 5
     table = next(shape.table for shape in weather.shapes if shape.has_table)
+    assert len(table.columns) == 11
+    table = next(shape.table for shape in effects.shapes if shape.has_table)
     rows = {row.cells[0].text: row.cells for row in table.rows}
     assert len(table.columns) == 11
     assert rows["Helicopter"][3].text == "G"
@@ -272,9 +259,9 @@ def test_colors_can_be_told_apart_in_gray(client, fills):
     assert all(b - a >= 14 for a, b in zip(levels, levels[1:], strict=False))
 
 
-def test_method_is_on_the_page_and_the_third_slide(client):
+def test_method_is_on_the_page_and_the_last_slide(client):
     page = html.unescape(ask(client).text)
-    slide = Presentation(BytesIO(ask(client, "/slides").content)).slides[2]
+    slide = Presentation(BytesIO(ask(client, "/slides").content)).slides[3]
     table = next(shape.table for shape in slide.shapes if shape.has_table)
     formulas = [row.cells[1].text for row in table.rows]
     texts = "\n".join(s.text_frame.text for s in slide.shapes if s.has_text_frame)
@@ -283,23 +270,6 @@ def test_method_is_on_the_page_and_the_third_slide(client):
         assert formula.source is None or formula.source <= len(method.WORKS)
     for work in method.WORKS:
         assert work.text in page and work.text in texts
-
-
-def test_dark_letters_on_color_have_an_edge(client):
-    slide = Presentation(BytesIO(ask(client, "/slides").content)).slides[0]
-    table = next(shape.table for shape in slide.shapes if shape.has_table)
-    seen = set()
-    names = [row.cells[0].text for row in table.rows]
-    cells = [
-        c for row in list(table.rows)[names.index("Helicopter") :] for c in row.cells
-    ]
-    for cell in cells:
-        letter = re.match(r"(G|A|R|ND)(:|$)", cell.text.split("\n")[0])
-        if letter:
-            seen.add(letter[1])
-            edged = "a:effectLst" in cell._tc.xml
-            assert edged == (letter[1] != "R")
-    assert seen >= {"G", "A", "ND"}
 
 
 def test_style_address_changes_with_the_file(client):

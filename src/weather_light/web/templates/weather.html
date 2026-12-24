@@ -19,7 +19,7 @@
         </tr>
       </thead>
       <tbody>
-        {% for row in chart.rows %}
+        {% for row in chart.rows + chart.effects %}
         <tr>
           <th class="name" scope="row">{{ row.name }}</th>
           {% for cell in row.cells %}
@@ -51,7 +51,7 @@
     <span><b class="{{ level }}">{{ level_letters[level] }}</b>{{ name }}</span>
     {% endfor %}
   </div>
-  {% for note in chart.notes %}
+  {% for note in chart.effect_notes + chart.notes %}
   <p class="note">{{ note }}</p>
   {% endfor %}
 </section>

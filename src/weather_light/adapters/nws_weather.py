@@ -111,8 +111,13 @@ class NwsWeatherSource:
     def _get_forecast(self, lat: float, lon: float) -> Forecast:
         place = (round(lat, 4), round(lon, 4))  # as precise as the service accepts
         forecast = self._forecasts.get(place)
-        if forecast is not None:
-            return forecast
+        return forecast or self._ask(place)
+
+    def refresh(self, lat: float, lon: float) -> None:
+        """Gets a new forecast early. If that fails, the one before is still used."""
+        self._ask((round(lat, 4), round(lon, 4)))
+
+    def _ask(self, place: tuple[float, float]) -> Forecast:
         if not self.breaker.allow():
             raise WeatherSourceError(
                 "National Weather Service is paused after repeated failures"

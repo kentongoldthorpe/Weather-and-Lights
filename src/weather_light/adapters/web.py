@@ -1,16 +1,22 @@
 """The page where people ask for charts, and the PowerPoint version of them."""
 
 import datetime as dt
+import hashlib
+import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import parse_qs
 from zoneinfo import available_timezones
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, ValidationError
+from starlette.types import Scope
 
 from weather_light.adapters import chart_data, method
 from weather_light.adapters.chart_data import LightChart, Place, WeatherChart
@@ -30,6 +36,7 @@ from weather_light.core.timeline import MARGIN, nights
 
 FOLDER = Path(__file__).parent.parent / "web"
 MAX_DAYS = 7
+KEEP = "public, max-age=31536000, immutable"
 PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 LABELS = {
     "lat": "Latitude",
@@ -45,9 +52,29 @@ templates.env.trim_blocks = templates.env.lstrip_blocks = True
 
 
 def _static(name: str) -> str:
-    """An address that changes with the file, so browsers do not keep an old one."""
-    changed = (FOLDER / "static" / name).stat().st_mtime_ns
-    return f"/static/{name}?v={changed}"
+    """An address that changes with the file, so browsers can keep each version."""
+    return f"/static/{name}?v={file_version(FOLDER / 'static' / name)}"
+
+
+def file_version(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+
+
+class StaticFilesToKeep(StaticFiles):
+    """Lets browsers keep a file for a year if they asked for its current version."""
+
+    def file_response(
+        self,
+        full_path: str | os.PathLike[str],
+        stat_result: os.stat_result,
+        scope: Scope,
+        status_code: int = 200,
+    ) -> Response:
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        asked = parse_qs(scope["query_string"].decode("latin-1")).get("v")
+        current = asked == [file_version(Path(full_path))]
+        response.headers["Cache-Control"] = KEEP if current else "no-cache"
+        return response
 
 
 class ChartRequest(BaseModel):
@@ -76,10 +103,14 @@ class ChartMaker:
         place = Place(*where)
         # A night ends on the next date, and the chart needs the days around it.
         first = wanted.start - dt.timedelta(days=MARGIN)
-        rows = self.light.get_light(*where, first, wanted.days + 1 + 2 * MARGIN)
+        with ThreadPoolExecutor(1) as pool:  # both services at once
+            forecast = pool.submit(
+                self.weather.get_weather, *where, wanted.start, wanted.days
+            )
+            rows = self.light.get_light(*where, first, wanted.days + 1 + 2 * MARGIN)
         light = chart_data.light_chart(place, nights(rows, place.zone), rows)
         try:
-            days = self.weather.get_weather(*where, wanted.start, wanted.days)
+            days = forecast.result()
             hours = [self.weather.get_hours(*where, day.date) for day in days]
             # An evening's crossover can be after midnight.
             after = self.weather.get_hours(*where, rows[MARGIN + wanted.days].date)

@@ -17,17 +17,24 @@ its measurable rules, not the look of Material Design, which is made mainly for 
 | Main content appears (LCP) | 2.5 s or less | [web.dev, Web Vitals](https://web.dev/articles/vitals) | Lighthouse |
 | Movement while loading (CLS) | 0.1 or less | same | Lighthouse |
 | Response to a click (INP) | 200 ms or less | same | real use only |
+| Link text | Makes sense on its own | [Google style guide](https://developers.google.com/style/accessibility) | tests |
 | Lighthouse accessibility | 100 | ours; Google counts 90 as good | Lighthouse |
 | Other Lighthouse scores | 90 or more | [Chrome](https://developer.chrome.com/docs/lighthouse/performance/performance-scoring) | Lighthouse |
 
 ## How they apply here
 
 - **Inputs are on one row and actions on the next**, and both wrap on narrow screens.
+- **Row names stay in view on narrow screens**, while the days scroll sideways. We kept
+  one layout for every screen, because the chart is for comparing days.
 - **Tables stay compact.** Google's
   [density guidance](https://m2.material.io/design/layout/applying-density.html) supports
   this for comparing a lot of information. It does not apply to controls.
-- **Ratings have letters and "no data" has stripes**, as well as colors. Light bars also
-  have times under each change, a percentage for moonlight, and titles.
+- **Ratings have letters and "no data" has stripes**, as well as colors. Light bars
+  have names where there is room, and times under each change. Twilight is usually too
+  short for its name, and is the bar between SS and EENT or BMNT and SR.
+- **The light drawing is also a table**, under "Times as a table", because a screen reader
+  gets only a short description of a drawing.
+- **Links are on titles**, not on "Link" or an address. Printouts add the address.
 - **Letters have an edge only over stripes and on moonlight.** Lighthouse takes an edge
   for the color of the letters, and plain colors are clear without one.
 - **The forecast and its effects have a slide each.** Together they need text of about

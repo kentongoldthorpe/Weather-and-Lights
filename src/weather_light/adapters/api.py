@@ -1,11 +1,13 @@
 import datetime as dt
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Query, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 
-from weather_light.adapters import web
+from weather_light.adapters import ready, web
 from weather_light.adapters.sources import (
     Latitude,
     Longitude,
@@ -21,9 +23,17 @@ from weather_light.core.ports import (
     WeatherSourceError,
 )
 
-app = FastAPI(title="Weather and Light")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    with ready.keep_ready(ready.places(), light_source(), weather_source()):
+        yield
+
+
+app = FastAPI(title="Weather and Light", lifespan=lifespan)
+app.add_middleware(GZipMiddleware)
 app.include_router(web.router)
-app.mount("/static", StaticFiles(directory=web.FOLDER / "static"), name="static")
+app.mount("/static", web.StaticFilesToKeep(directory=web.FOLDER / "static"))
 
 
 @app.exception_handler(WeatherSourceError)

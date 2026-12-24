@@ -18,8 +18,14 @@ class Formula:
 
 @dataclass(frozen=True)
 class Work:
+    title: str  # part of the text, and what the link is on
     text: str
     link: str = ""
+
+    @property
+    def parts(self) -> tuple[str, str, str]:
+        """What comes before the title, the title, and what comes after it."""
+        return self.text.partition(self.title)
 
 
 TITLE = "Method and sources"
@@ -102,92 +108,112 @@ LIMITS = (
 
 WORKS = (
     Work(
+        "Insolation in relation to cloudiness and cloud density",
         "Haurwitz, B. (1945). Insolation in relation to cloudiness and cloud density. "
         "Journal of Meteorology, 2, 154–166. Constants as used in pvlib.",
         "https://pvlib-python.readthedocs.io/en/stable/reference/generated/pvlib.clearsky.haurwitz.html",
     ),
     Work(
+        "Solar and terrestrial radiation dependent on the amount and type of cloud",
         "Kasten, F., & Czeplak, G. (1980). Solar and terrestrial radiation dependent "
         "on the amount and type of cloud. Solar Energy, 24, 177–189.",
         "https://doi.org/10.1016/0038-092X(80)90391-6",
     ),
     Work(
+        "Crop evapotranspiration",
         "Allen, R. G., Pereira, L. S., Raes, D., & Smith, M. (1998). Crop "
         "evapotranspiration. FAO Irrigation and Drainage Paper 56, chapter 3.",
         "https://www.fao.org/4/x0490e/x0490e07.htm",
     ),
     Work(
+        "On a derivable formula for long-wave radiation from clear skies",
         "Brutsaert, W. (1975). On a derivable formula for long-wave radiation from "
         "clear skies. Water Resources Research, 11(5), 742–744.",
         "https://doi.org/10.1029/WR011i005p00742",
     ),
     Work(
+        "Long-wave radiation at the ground I",
         "Unsworth, M. H., & Monteith, J. L. (1975). Long-wave radiation at the ground "
         "I. Quarterly Journal of the Royal Meteorological Society, 101, 13–24.",
         "https://doi.org/10.1002/qj.49710142703",
     ),
     Work(
+        "EnergyPlus Engineering Reference",
         "McAdams, W. H. (1954). Heat Transmission. McGraw-Hill. Metric form as given "
         "in the EnergyPlus Engineering Reference.",
         "https://bigladdersoftware.com/epx/docs/22-1/engineering-reference/outside-surface-heat-balance.html",
     ),
     Work(
+        "Target detection over the diurnal cycle using a multispectral infrared sensor",
         "Zhao, H., Ji, Z., Li, N., Gu, J., & Li, Y. (2017). Target detection over the "
         "diurnal cycle using a multispectral infrared sensor. Sensors, 17(1), 56.",
         "https://doi.org/10.3390/s17010056",
     ),
     Work(
+        "Intelligence Preparation of the Battlefield",
         "Department of the Army (2019). ATP 2-01.3, Intelligence Preparation of the "
-        "Battlefield, Table B-12. Weather thresholds, with our corrections."
+        "Battlefield, Table B-12. Weather thresholds, with our corrections.",
     ),
     Work(
+        "API Web Service",
         "National Weather Service. API Web Service. Weather forecast.",
         "https://www.weather.gov/documentation/services-web-api",
     ),
     Work(
+        "Astronomical Applications API",
         "US Naval Observatory. Astronomical Applications API. Sun and moon times.",
         "https://aa.usno.navy.mil/data/api",
     ),
     Work(
+        "Astral, a Python package",
         "Astral, a Python package. Used with our own code for sun and moon times the "
         "Observatory does not supply, and for the height of the sun.",
         "https://github.com/sffjunkie/astral",
     ),
     Work(
+        "General Solar Position Calculations",
         "NOAA Global Monitoring Division. General Solar Position Calculations.",
         "https://gml.noaa.gov/grad/solcalc/solareqns.PDF",
     ),
     Work(
+        "Efficient prediction of ground surface temperature and moisture",
         "Deardorff, J. W. (1978). Efficient prediction of ground surface temperature "
         "and moisture. Journal of Geophysical Research, 83(C4), 1889–1903.",
         "https://doi.org/10.1029/JC083iC04p01889",
     ),
     Work(
+        "The validation of various schemes for parameterizing evaporation "
+        "from bare soil",
         "Mihailović, D. T., et al. (1995). The validation of various schemes for "
         "parameterizing evaporation from bare soil. Boundary-Layer Meteorology, 76, "
         "259–289.",
         "https://doi.org/10.1007/BF00709354",
     ),
     Work(
+        "A Heat Transfer Textbook",
         "Lienhard, J. H., IV, & Lienhard, J. H., V. A Heat Transfer Textbook, "
         "section 1.3, lumped-capacity solution.",
         "https://ahtt.mit.edu/",
     ),
     Work(
+        "Reference Manual SWAP version 3.0.3",
         "Kroes, J. G., & van Dam, J. C. (Eds.) (2003). Reference Manual SWAP version "
         "3.0.3. Alterra-report 773, chapter 9.",
         "https://edepot.wur.nl/35471",
     ),
     Work(
+        "Battlefield Weather Effects",
         "Department of the Army (1992). FM 34-81-1, Battlefield Weather Effects, "
         "appendix F.",
         "https://www.globalsecurity.org/intell/library/policy/army/fm/34-81-1/appf.htm",
     ),
     Work(
+        "Rise, Set, and Twilight Definitions",
         "US Naval Observatory. Rise, Set, and Twilight Definitions.",
         "https://aa.usno.navy.mil/faq/RST_defs",
     ),
     Work(
+        "Astronomical Ephemerides: Phases of the Moon",
         "University of Coimbra. Astronomical Ephemerides: Phases of the Moon.",
         "http://www.mat.uc.pt/~efemast/help/en/lua_fas.htm",
     ),

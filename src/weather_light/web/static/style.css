@@ -93,6 +93,9 @@ table { border-collapse: collapse; width: 100%; min-width: 900px; table-layout: 
 th, td { border: 1px solid var(--line); padding: 4px; text-align: center; overflow-wrap: anywhere; }
 th { background: var(--panel); }
 th.name { width: 104px; text-align: left; }
+/* Row names stay in view when the table scrolls sideways. Collapsed borders do not move
+   with them, so the shadow stands in for the one on the right. */
+:is(.weather, .times) tr > th:first-child { position: sticky; left: -1px; z-index: 1; box-shadow: inset -1px 0 var(--strong-line); }
 .day { border-left: 2px solid var(--strong-line); }
 .wind { width: 18px; height: 18px; }
 .wind path { fill: none; stroke: currentColor; stroke-width: 2; }
@@ -124,6 +127,7 @@ td:is(.green, .amber, .red, .unknown) div { font-size: 13px; font-weight: 700; }
 .nights .bold { font-weight: 700; }
 .nights .on-dark { fill: #0b0b0b; stroke-linejoin: round; }
 .nights .on-white { fill: #fff; }
+.nights .on-black { fill: #0b0b0b; }
 .nights line { stroke: #767676; }
 .outline { fill: none; stroke: var(--strong-line); }
 .moon circle { fill: var(--moon-dark); stroke: #767676; }
@@ -134,6 +138,12 @@ td:is(.green, .amber, .red, .unknown) div { font-size: 13px; font-weight: 700; }
 .light-moonlight { fill: #8fbde0; }
 .light-night { fill: #141414; }
 .light-unknown { fill: url(#no-data); }
+
+.times summary { display: flex; align-items: center; min-height: 48px; color: var(--accent); cursor: pointer; }
+.times summary::before { content: "▸"; margin-right: 6px; }
+.times[open] summary::before { content: "▾"; }
+.times .wide { margin-top: 0; }
+.times caption { padding-bottom: 4px; text-align: left; }
 
 /* The method */
 .method h3 { margin: 16px 0 0; font-size: 15px; }
@@ -147,7 +157,8 @@ td:is(.green, .amber, .red, .unknown) div { font-size: 13px; font-weight: 700; }
 @page { size: landscape; margin: 10mm; }
 @media print {
   body { padding: 0; }
-  form { display: none; }
+  form, .times { display: none; }
+  .method li a::after { content: " (" attr(href) ")"; }
   .wide { overflow: visible; }
   .weather { zoom: 0.64; }  /* to fit one page */
   .method { zoom: 0.8; }

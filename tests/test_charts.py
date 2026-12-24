@@ -121,6 +121,37 @@ def test_light_chart(client):
     assert len(re.findall(r">SS 17\d\d</text>", page)) == 5
 
 
+def test_light_times_are_also_in_a_table(client):
+    page = ask(client).text
+    table = re.search(r'<details class="times">(.*?)</details>', page, re.DOTALL)
+    assert table is not None
+    rows = re.findall(r'scope="row">(.*?)</tr>', table[1], re.DOTALL)
+    assert len(rows) == 5 and rows[0].startswith("22 Dec to 23 Dec")
+    drawn = re.findall(r">(?:SS|EENT|BMNT|SR|MR|MS) (\d{4})</text>", page)
+    listed = re.findall(r"<td>(\d{4})</td>", table[1])
+    assert sorted(drawn) == sorted(listed)
+    assert all("% " not in row and "%, " in row for row in rows)
+
+
+def test_table_does_not_guess_where_the_moon_is():
+    row = chart_data._night(
+        night(UTQIAGVIK, dt.date(2026, 12, 22)), chart_data.Place(*UTQIAGVIK)
+    )
+    assert row.times[4:6] == ["no data", "no data"]
+
+
+def test_light_bars_are_named_where_there_is_room():
+    for day in range(1, 30):
+        place = chart_data.Place(*WARSAW)
+        row = chart_data._night(night(WARSAW, dt.date(2014, 9, day)), place)
+        inside = [label for label in row.labels if label.y == chart_data.BAR_TOP + 20]
+        inside = sorted((n for n in inside if n.anchor == "middle"), key=lambda n: n.x)
+        half = [chart_data.LABEL_CHARACTER * len(n.text) / 2 for n in inside]
+        ends = zip(inside, half, inside[1:], half[1:], strict=False)
+        assert all(a.x + w <= b.x - v for a, w, b, v in ends)
+        assert sum(label.text == "sunlight" for label in inside) == 2
+
+
 def test_weather_chart(client):
     page = ask(client).text
     assert "<small>no C/V data</small>" in page
@@ -269,11 +300,22 @@ def test_method_is_on_the_page_and_the_last_slide(client):
         assert formula.text in page and formula.text in formulas
         assert formula.sources
         assert all(1 <= n <= len(method.WORKS) for n in formula.sources)
+    text_only = re.sub(r"<[^>]+>", "", page)
     for work in method.WORKS:
-        assert work.text in page and work.text in texts
+        assert work.title in work.text
+        assert work.text in text_only and work.text in texts
+    links = {
+        run.text: run.hyperlink.address
+        for shape in slide.shapes
+        if shape.has_text_frame
+        for paragraph in shape.text_frame.paragraphs
+        for run in paragraph.runs
+        if run.hyperlink.address
+    }
+    assert links == {work.title: work.link for work in method.WORKS if work.link}
 
 
 def test_style_address_changes_with_the_file(client):
     page = client.get("/").text
-    address = re.search(r'href="(/static/style.css\?v=\d+)"', page)
+    address = re.search(r'href="(/static/style.css\?v=\w+)"', page)
     assert address is not None and client.get(address[1]).status_code == 200

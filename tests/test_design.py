@@ -73,6 +73,16 @@ def test_controls_are_large_enough_to_touch():
         assert gap is not None and int(gap[1]) >= 8
 
 
+def test_row_names_stay_in_view(client):
+    rule = re.search(r"tr > th:first-child \{ (position: sticky; left: -1px;)", STYLE)
+    assert rule is not None
+    page = client.get("/", params=BOISE).text
+    table = re.search(r'<section class="chart weather">.*?</table>', page, re.DOTALL)
+    assert table is not None
+    for row in re.findall(r"<tr>(.*?)</tr>", table[0], re.DOTALL):
+        assert row.lstrip().startswith("<th")
+
+
 def test_no_text_is_tiny_on_the_page():
     sizes = re.findall(r"font(?:-size)?: (\d+)px", STYLE)
     assert sizes and min(map(int, sizes)) >= 11

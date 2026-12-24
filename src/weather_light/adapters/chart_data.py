@@ -55,6 +55,13 @@ DRAWING_WIDTH, ROW_HEIGHT = 1100, 96
 BAR_LEFT, BAR_WIDTH, BAR_TOP, BAR_HEIGHT = 70, 960, 34, 30
 MOON_X, MOON_Y, MOON_RADIUS = 48, 78, 10  # under the date
 LABEL_CHARACTER = 7.6  # allowance for the width of one
+NAME_COLORS = {
+    Light.DAY: "black",
+    Light.TWILIGHT: "white",
+    Light.MOONLIGHT: "dark",
+    Light.NIGHT: "white",
+    Light.UNKNOWN: "dark",
+}
 
 
 @dataclass(frozen=True)
@@ -110,7 +117,8 @@ class Label:
     text: str
     anchor: str = "start"  # or "middle" or "end"
     bold: bool = False
-    color: str = "page"  # or "dark" or "white", for labels on a bar
+    # On a bar, "black" or "white", or "dark" for black with a white edge.
+    color: str = "page"
 
 
 @dataclass(frozen=True)
@@ -128,6 +136,8 @@ class NightRow:
     labels: list[Label]
     moon: list[tuple[float, float]]  # outline of the lit part, around its centre
     moon_name: str
+    name: str
+    times: list[str]  # one for each of TIMES, for readers who cannot see the drawing
 
 
 @dataclass(frozen=True)
@@ -174,22 +184,11 @@ def _night(night: Night, place: Place) -> NightRow:
         for span in night.spans
     ]
     middle = BAR_TOP + 20
-    moonlit = [bar for bar in bars if bar.light == Light.MOONLIGHT]
-    if moonlit:
-        longest = max(moonlit, key=lambda bar: bar.width)
-        at, color = longest.x + longest.width / 2, "dark"
-        if longest.width < 34:  # too short, so put it in the dark beside it
-            after = bars[bars.index(longest) + 1 :]
-            dark_after = bool(after) and after[0].light == Light.NIGHT
-            at = longest.x + longest.width + 20 if dark_after else longest.x - 20
-            color = "white"
-        text = f"{night.moon_illum_pct}%"
-        labels.append(Label(at, middle, text, "middle", bold=True, color=color))
+    labels += _bar_labels(bars, f"{night.moon_illum_pct}%", middle)
     # Two lines below the bar, so that sun and moon labels cannot meet.
     bottom = BAR_TOP + BAR_HEIGHT
-    sun = ("sunset", "eent", "bmnt", "sunrise")
-    labels += _event_labels(night, sun, x, bottom + 13, zone)
-    labels += _event_labels(night, ("moonrise", "moonset"), x, bottom + 27, zone)
+    labels += _event_labels(night, SUN, x, bottom + 13, zone)
+    labels += _event_labels(night, MOON, x, bottom + 27, zone)
     morning = night.evening + dt.timedelta(days=1)
     right = BAR_LEFT + BAR_WIDTH + 8
     labels += [
@@ -204,7 +203,62 @@ def _night(night: Night, place: Place) -> NightRow:
         labels,
         _moon_outline(percent / 100, lit_right),
         f"{_phase(percent, night.moon_waxing)}, {percent}% lit",
+        f"{night.evening:%d %b} to {morning:%d %b}",
+        _times(night, zone),
     )
+
+
+def _bar_labels(bars: list[Bar], percent: str, y: int) -> list[Label]:
+    """A name on each bar with room for it, and how much of the moon is lit."""
+    labels = []
+    room = {n: bar.width for n, bar in enumerate(bars)}
+    names = {n: LIGHT_KEY[bar.light] for n, bar in enumerate(bars)}
+    moonlit = [n for n, bar in enumerate(bars) if bar.light == Light.MOONLIGHT]
+    if moonlit:
+        n = max(moonlit, key=lambda n: bars[n].width)
+        longest = bars[n]
+        both = f"{names[n]} {percent}"
+        if _fits(both, longest.width):
+            names[n] = both
+        elif longest.width >= 34:
+            names[n] = percent
+            room[n] = math.inf
+        else:  # too short, so put it in the dark beside it
+            dark_after = n + 1 < len(bars) and bars[n + 1].light == Light.NIGHT
+            at = longest.x + longest.width + 20 if dark_after else longest.x - 20
+            labels.append(Label(at, y, percent, "middle", bold=True, color="white"))
+            beside = n + 1 if dark_after else n - 1
+            if beside >= 0:
+                room[beside] -= 80  # the name is in the middle, so both sides lose 40
+    for n, bar in enumerate(bars):
+        if _fits(names[n], room[n]):
+            at, color = bar.x + bar.width / 2, NAME_COLORS[bar.light]
+            bold = "%" in names[n]
+            labels.append(Label(at, y, names[n], "middle", bold=bold, color=color))
+    return labels
+
+
+def _fits(text: str, width: float) -> bool:
+    return LABEL_CHARACTER * len(text) + 4 <= width
+
+
+def _times(night: Night, zone: ZoneInfo) -> list[str]:
+    times = [_clock(night.events.get(name), zone) for name in TIMES if name in SUN]
+    if "moonrise" in night.events or "moonset" in night.events:
+        moon = [_clock(night.events.get(name), zone) for name in MOON]
+    else:
+        moon = [_moon_without_events(night)] * len(MOON)
+    percent = night.moon_illum_pct
+    return [*times, *moon, f"{percent}%, {_phase(percent, night.moon_waxing)}"]
+
+
+def _moon_without_events(night: Night) -> str:
+    lights = {span.light for span in night.spans}
+    if Light.MOONLIGHT in lights:
+        return "up throughout"
+    if Light.UNKNOWN in lights:
+        return "no data"
+    return "down throughout" if Light.NIGHT in lights else "none"
 
 
 def _phase(percent: int, waxing: bool) -> str:
@@ -238,6 +292,16 @@ EVENT_CODES = {
     "moonrise": "MR",
     "moonset": "MS",
 }
+SUN, MOON = ("sunset", "eent", "bmnt", "sunrise"), ("moonrise", "moonset")
+TIMES = {
+    "sunset": "Sunset (SS)",
+    "eent": "End of evening nautical twilight (EENT)",
+    "bmnt": "Start of morning nautical twilight (BMNT)",
+    "sunrise": "Sunrise (SR)",
+    "moonrise": "Moonrise (MR)",
+    "moonset": "Moonset (MS)",
+    "moon": "Moon lit",
+}
 
 
 def _event_labels(
@@ -258,12 +322,8 @@ def _event_labels(
         free_from = start + width + 6
         labels.append(Label(round(start, 1), y, text))
     if not labels and "moonrise" in names and "eent" in night.events:
-        lights = {span.light for span in night.spans}
-        text = "moon down throughout"
-        if Light.MOONLIGHT in lights:
-            text = "moon up throughout"
-        elif Light.UNKNOWN in lights:
-            text = "moon: no data"
+        state = _moon_without_events(night)
+        text = "moon: no data" if state == "no data" else f"moon {state}"
         labels.append(Label(BAR_LEFT, y, text))
     return labels
 

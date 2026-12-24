@@ -3,7 +3,7 @@
   <div class="wide">
     <svg class="nights" role="img"
          viewBox="0 0 {{ drawing.DRAWING_WIDTH }} {{ drawing.ROW_HEIGHT * chart.rows|length }}"
-         aria-label="Sunlight, twilight, moonlight and darkness from noon to noon">
+         aria-label="Sunlight, twilight, moonlight and darkness from noon to noon. The times are in the table below.">
       <defs>
         <pattern id="no-data" width="7" height="7" patternUnits="userSpaceOnUse"
                  patternTransform="rotate(45)">
@@ -35,6 +35,32 @@
       {% endfor %}
     </svg>
   </div>
+  <details class="times">
+    <summary>Times as a table</summary>
+    <div class="wide">
+      <table>
+        <caption>Local times from noon to noon</caption>
+        <thead>
+          <tr>
+            <th scope="col">Night</th>
+            {% for name in drawing.TIMES.values() %}
+            <th scope="col">{{ name }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in chart.rows %}
+          <tr>
+            <th scope="row">{{ row.name }}</th>
+            {% for time in row.times %}
+            <td>{{ time }}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
   <div class="key">
     {% for light, name in light_key.items() %}
     <span><svg width="28" height="16"><rect class="light-{{ light }}" width="28" height="16"/></svg>{{ name }}</span>

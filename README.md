@@ -21,6 +21,19 @@ The effects ratings are based on example thresholds with corrections of our own.
 [docs/chart-decisions.md](docs/chart-decisions.md) lists them, and says how to use your
 unit's numbers instead.
 
+## Put it on a server
+
+Pages are compressed, and browsers keep the styles and script until they change. To
+have data ready for the places used most, name them before starting:
+
+```
+export WEATHER_LIGHT_PLACES="43.6135,-116.2035,America/Boise; 25.79,-80.29,America/New_York"
+```
+
+Each is a latitude, longitude and time zone. Their forecasts are renewed every 20 minutes
+for as long as the server runs, and by each worker if there are several. There is no
+sign-in or limit on requests, so add those in front of it before making it public.
+
 ## Data as JSON
 
 `/light` and `/weather` take `lat`, `lon`, `time_zone`, `start` and `days`. Details are at

@@ -22,7 +22,7 @@
   <h3>Works cited</h3>
   <ol>
     {% for work in method.WORKS %}
-    <li id="work-{{ loop.index }}">{{ work.text }}{% if work.link %} <a href="{{ work.link }}">{{ work.link }}</a>{% endif %}</li>
+    <li id="work-{{ loop.index }}">{% set before, title, after = work.parts %}{{ before }}{% if work.link %}<a href="{{ work.link }}">{{ title }}</a>{% else %}{{ title }}{% endif %}{{ after }}</li>
     {% endfor %}
   </ol>
 </section>

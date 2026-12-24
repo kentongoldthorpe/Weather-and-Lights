@@ -454,13 +454,21 @@ def _method_slide(slide: Any) -> None:
     box = slide.shapes.add_textbox(
         Inches(x), Inches(top + row_height), Inches(width), Inches(5.9)
     )
+    frame = box.text_frame
     works = [f"[{n}] {work.text}" for n, work in enumerate(method.WORKS, start=1)]
-    _write(box.text_frame, "\n".join(works), 9)
-    box.text_frame.vertical_anchor = MSO_ANCHOR.TOP
-    for paragraph, work in zip(box.text_frame.paragraphs, method.WORKS, strict=True):
+    _write(frame, "\n".join(works), 9)
+    frame.vertical_anchor = MSO_ANCHOR.TOP
+    for n, (paragraph, work) in enumerate(
+        zip(frame.paragraphs, method.WORKS, strict=True), start=1
+    ):
         paragraph.space_after = Pt(2)
         if work.link:
-            run = paragraph.add_run()
-            run.text = " Link"
-            run.font.size = Pt(9)
-            run.hyperlink.address = work.link
+            before, title, after = work.parts
+            paragraph.runs[0].text = f"[{n}] {before}"
+            for text, link in ((title, work.link), (after, None)):
+                run = paragraph.add_run()
+                run.text = text
+                run.font.size = Pt(9)
+                run.font.color.rgb = BLACK
+                if link:
+                    run.hyperlink.address = link

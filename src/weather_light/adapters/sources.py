@@ -13,7 +13,7 @@ from weather_light.adapters.thresholds import load_thresholds
 from weather_light.adapters.usno_light import UsnoLightSource
 from weather_light.core.combined import CombinedLightSource
 from weather_light.core.effects import Thresholds
-from weather_light.core.ports import LightSource, WeatherSource
+from weather_light.core.ports import LightSource
 
 
 def _known_time_zone(name: str) -> str:
@@ -36,7 +36,7 @@ def light_source() -> LightSource:
 
 
 @cache  # one instance, so that forecasts are reused
-def weather_source() -> WeatherSource:
+def weather_source() -> NwsWeatherSource:
     return NwsWeatherSource()
 
 

@@ -63,7 +63,8 @@ humidity_pct, precip_chance_pct, precip_mm, snow_mm, weather, day_high_c`
 
 ## Known differences
 
-- COA Builder reads a blank `precip` as `none`. This app reads it as no data.
+- Each app marks its own edits and asks first, but COA Builder does not read or write the
+  `edited` list in the first line, so marks do not move between them.
 - The two apps rate with different limits. Ours are from ATP 2-01.3. COA Builder's are
   examples.
 
